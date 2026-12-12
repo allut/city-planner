@@ -3,7 +3,7 @@
 //!
 //! Run from engine/fuzz with a nightly toolchain:
 //!   mkdir -p corpus/rules
-//!   cargo +nightly fuzz run --sanitizer none rules corpus/rules seeds -- -dict=rules.dict -max_total_time=60
+//!   cargo +nightly fuzz run rules corpus/rules seeds -- -dict=rules.dict -max_total_time=60
 //!
 //! New inputs go to `corpus/rules` (not committed); `seeds` holds the starting set.
 
