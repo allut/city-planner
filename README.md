@@ -81,7 +81,7 @@ ruff check . ../scripts && mypy app tests ../scripts
 npm test && npm run type-check && npm run lint
 
 # Fuzz the rules language, from engine/fuzz/ (needs a nightly toolchain and cargo-fuzz)
-mkdir -p corpus/rules && cargo +nightly fuzz run rules corpus/rules seeds -- -dict=rules.dict -max_total_time=60
+mkdir -p corpus/rules && cargo +nightly fuzz run --sanitizer none rules corpus/rules seeds -- -dict=rules.dict -max_total_time=60
 ```
 
 - **API types come from Rust.** After changing a type reachable from `engine/crates/cp-api/src/lib.rs`, run `python scripts/generate_types.py` with the backend venv active, and commit the regenerated files with the change. CI fails if they are stale.

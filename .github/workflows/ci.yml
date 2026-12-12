@@ -58,7 +58,8 @@ jobs:
           workspaces: engine/fuzz
       - run: mkdir -p corpus/rules
       - name: Fuzz the rules compiler and checker for two minutes
-        run: cargo +nightly fuzz run rules corpus/rules seeds -- -dict=rules.dict -max_total_time=120 -max_len=4096
+        # Safe Rust: the target hunts panics, so AddressSanitizer adds nothing.
+        run: cargo +nightly fuzz run --sanitizer none rules corpus/rules seeds -- -dict=rules.dict -max_total_time=120 -max_len=4096
 
   backend:
     name: Backend (${{ matrix.os }})
