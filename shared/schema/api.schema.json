@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApiTypes",
+  "description": "Never sent anywhere: a container that puts every API type into one schema.",
+  "type": "object",
+  "properties": {
+    "determinism_probe": {
+      "$ref": "#/$defs/DeterminismProbe"
+    },
+    "engine_info": {
+      "$ref": "#/$defs/EngineInfo"
+    }
+  },
+  "required": [
+    "engine_info",
+    "determinism_probe"
+  ],
+  "$defs": {
+    "Credits": {
+      "description": "An amount in whole credits (cr).",
+      "type": "integer",
+      "format": "int64"
+    },
+    "DeterminismProbe": {
+      "description": "What the engine computed from one seed, and the fingerprint of it.",
+      "type": "object",
+      "properties": {
+        "costs": {
+          "description": "Sample remedy costs, 10,000 to 5,000,000 credits.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Credits"
+          }
+        },
+        "fingerprint": {
+          "description": "Fingerprint of every other field.",
+          "$ref": "#/$defs/Fingerprint"
+        },
+        "order": {
+          "description": "A seeded permutation of `0..8`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "seed": {
+          "$ref": "#/$defs/Seed"
+        },
+        "synthetic": {
+          "description": "Always true: the probe's values describe nothing real.",
+          "type": "boolean"
+        },
+        "travel_times": {
+          "description": "Sample trip times, 1 to 30 minutes, in deciseconds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TravelTime"
+          }
+        }
+      },
+      "required": [
+        "seed",
+        "synthetic",
+        "travel_times",
+        "costs",
+        "order",
+        "fingerprint"
+      ]
+    },
+    "EngineInfo": {
+      "description": "The engine's identity, as shown in the UI.",
+      "type": "object",
+      "properties": {
+        "max_seed": {
+          "description": "The largest seed accepted, so a JavaScript `number` holds it exactly.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "synthetic": {
+          "description": "Always true: the engine only ever models made-up worlds.",
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "synthetic",
+        "max_seed"
+      ]
+    },
+    "Fingerprint": {
+      "description": "A 128-bit XXH3 fingerprint of a value's canonical JSON, as 32 lowercase hex digits.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "Seed": {
+      "description": "The seed a world is generated and simulated from.\n\nCapped at 2^53 − 1 so it survives a round trip through a JavaScript\n`number` in the frontend without losing precision.",
+      "type": "integer",
+      "format": "uint64",
+      "maximum": 9007199254740991,
+      "minimum": 0
+    },
+    "TravelTime": {
+      "description": "A travel time in deciseconds (tenths of a second).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,102 @@
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+}
+
+.title {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.lede {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.form input {
+  width: 12rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--mono);
+}
+
+.form input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.panel button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hint,
+.hintBad {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.hintBad {
+  color: var(--bad);
+}
+
+.result {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 1.25rem 0 1rem;
+}
+
+.result dt {
+  font-weight: 600;
+}
+
+.result dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.repeat {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--bad);
+  font-weight: 600;
+}

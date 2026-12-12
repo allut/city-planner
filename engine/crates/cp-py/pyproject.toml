@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "cityplanner-engine"
+description = "City planner engine (Rust) for Python. Synthetic worlds only."
+requires-python = ">=3.12"
+license = "MIT"
+dynamic = ["version"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "cityplanner_engine._native"
+features = ["pyo3/extension-module"]

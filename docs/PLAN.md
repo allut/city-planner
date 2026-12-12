@@ -1,6 +1,6 @@
 # City Planner Engine: Plan
 
-> Status: Phase 0 (planning) complete; Phase 1 next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
+> Status: Phases 0 (planning) and 1 (foundations) complete; Phase 2 (world generator) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
 
 ## 1. What we are building
 
@@ -222,6 +222,8 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | Local-only for now: no deployment target. Phase 9 ships a documented local setup instead. |
 | 2026-12-12 | Public GitHub repository `city-planner`, MIT license. |
 | 2026-12-12 | Toolchain: Rust stable (1.100.1, `x86_64-pc-windows-msvc`) through rustup, with Visual Studio 2022 Build Tools (C++ workload). 2022 rather than 2026, because Rust's and maturin's MSVC detection is long proven against it. PyO3 0.30 and maturin 1.16 were verified building a CPython 3.14 extension. |
+| 2026-12-12 | Phase 1: the API across Rust → Python is JSON strings validated by Pydantic models generated from the Rust types' JSON Schema, not PyO3 classes. One schema then drives Python and TypeScript, and the boundary is checked on every call. |
+| 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
 
 ## 10. Open questions
 

@@ -12,6 +12,7 @@ venv/
 .ruff_cache/
 *.pyd
 *.so
+*.pdb
 
 # Node
 node_modules/
@@ -35,3 +36,6 @@ Thumbs.db
 # Claude Code local files
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Playwright MCP screenshots and snapshots
+.playwright-mcp/

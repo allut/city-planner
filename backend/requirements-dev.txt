@@ -1,0 +1,7 @@
+-r requirements.txt
+datamodel-code-generator==0.111.0
+httpx2==2.18.1
+maturin==1.16.0
+mypy==2.4.1
+pytest==9.2.0
+ruff==0.17.7

@@ -1,0 +1,14 @@
+# Determinism guards, see docs/PLAN.md §2 (S2).
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "iteration order is random per process; use BTreeMap or a Vec indexed by a dense id" },
+    { path = "std::collections::HashSet", reason = "iteration order is random per process; use BTreeSet or a sorted Vec" },
+]
+disallowed-methods = [
+    { path = "f64::powf", reason = "libm results can differ across platforms; multiply explicitly" },
+    { path = "f64::exp", reason = "libm results can differ across platforms" },
+    { path = "f64::ln", reason = "libm results can differ across platforms" },
+    { path = "f64::mul_add", reason = "FMA rounds differently from mul then add" },
+    { path = "std::time::SystemTime::now", reason = "the engine must not read the clock" },
+    { path = "std::time::Instant::now", reason = "the engine must not read the clock; time benchmarks outside the engine" },
+    { path = "std::env::var", reason = "the engine must not read the environment" },
+]

@@ -1,0 +1,28 @@
+[package]
+name = "cp-py"
+description = "Python bindings for the city planner engine (the cityplanner_engine module)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+cp-core.workspace = true
+pyo3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# Not `workspace = true`: PyO3's macros expand to unsafe code, so this crate
+# cannot inherit `unsafe_code = "forbid"`. Every other lint matches the workspace.
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+disallowed_types = "deny"
+disallowed_methods = "deny"

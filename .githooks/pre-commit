@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Fast checks on the areas a commit touches. Enable once per clone:
+#   git config core.hooksPath .githooks
+# CI runs the full suite (.github/workflows/ci.yml).
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+touches() { grep -qE "$1" <<<"$staged"; }
+
+if [[ -x "$root/backend/venv/Scripts/python.exe" ]]; then
+  py="$root/backend/venv/Scripts/python.exe"
+elif [[ -x "$root/backend/venv/bin/python" ]]; then
+  py="$root/backend/venv/bin/python"
+else
+  py="python"
+fi
+
+if touches '^engine/'; then
+  echo "pre-commit: engine (fmt, clippy)"
+  (cd "$root/engine" && cargo fmt --all --check && cargo clippy -q --workspace --all-targets -- -D warnings)
+fi
+
+if touches '^(backend|scripts)/'; then
+  echo "pre-commit: backend (ruff, mypy)"
+  (cd "$root/backend" && "$py" -m ruff check . ../scripts && "$py" -m ruff format --check . ../scripts && "$py" -m mypy app tests ../scripts)
+fi
+
+if touches '^frontend/'; then
+  echo "pre-commit: frontend (type-check, lint)"
+  (cd "$root/frontend" && npm run -s type-check && npm run -s lint)
+fi
+
+if touches '^engine/crates/cp-core/src/'; then
+  echo "pre-commit: generated types"
+  (cd "$root" && "$py" scripts/generate_types.py --check)
+fi

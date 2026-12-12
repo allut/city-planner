@@ -1,0 +1,40 @@
+:root {
+  --ink: #1d2b36;
+  --ink-soft: #52616d;
+  --paper: #f6f3ec;
+  --card: #fffdf8;
+  --line: #ddd6c8;
+  --accent: #c8841a;
+  --ok: #2f7d4f;
+  --bad: #b23a2e;
+  --mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  color-scheme: light dark;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e8e3d8;
+    --ink-soft: #a39d91;
+    --paper: #151b20;
+    --card: #1d252c;
+    --line: #2e3942;
+    --accent: #f2b84b;
+    --ok: #6cc28f;
+    --bad: #ef7d70;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
