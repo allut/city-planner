@@ -8,8 +8,38 @@ from typing import Annotated
 from pydantic import BaseModel, Field, RootModel
 
 
+class AssignmentSummary(BaseModel):
+    converged: bool
+    iterations: Annotated[int, Field(ge=0)]
+    max_volume_capacity: Annotated[
+        float, Field(description='The highest volume-to-capacity ratio on any link.')
+    ]
+    relative_gap: Annotated[
+        float, Field(description='Relative gap at the end: 0 is a perfect equilibrium.')
+    ]
+    vehicle_hours: Annotated[
+        float,
+        Field(
+            description='Total time spent driving in the peak hour, in vehicle-hours.'
+        ),
+    ]
+    vehicle_km: float
+
+
 class Credits(RootModel[int]):
     root: Annotated[int, Field(description='An amount in whole credits (cr).')]
+
+
+class DemandSummary(BaseModel):
+    """
+    Totals for display and checks.
+    """
+
+    car_trips: float
+    transit_trips: float
+    trips: Annotated[float, Field(description='Person trips in the peak hour.')]
+    vehicles: Annotated[float, Field(description='Cars on the road in the peak hour.')]
+    walk_trips: float
 
 
 class OrderItem(RootModel[int]):
@@ -81,6 +111,16 @@ class HubId(RootModel[int]):
     ]
 
 
+class HubLoad(BaseModel):
+    hub: HubId
+    passenger_limit: Annotated[int, Field(ge=0)]
+    passengers: Annotated[
+        float,
+        Field(description="Boardings plus alightings at the hub's stops per hour."),
+    ]
+    ratio: Annotated[float, Field(description='`passengers / passenger_limit`.')]
+
+
 class LandUse(StrEnum):
     residential = 'residential'
     commercial = 'commercial'
@@ -90,6 +130,29 @@ class LandUse(StrEnum):
 
 class LineId(RootModel[int]):
     root: Annotated[int, Field(description='A transit line.', ge=0)]
+
+
+class LineLoad(BaseModel):
+    capacity_pph: Annotated[
+        float, Field(description='Riders the line can carry past a point per hour.')
+    ]
+    line: LineId
+    peak_load: float
+    peak_ratio: Annotated[float, Field(description='`peak_load / capacity_pph`.')]
+    segment_loads: Annotated[
+        list[float],
+        Field(description='Riders on board between consecutive stops, per hour.'),
+    ]
+
+
+class Mode(StrEnum):
+    """
+    How a trip is made. `transit` includes walking to, from and between stops.
+    """
+
+    walk = 'walk'
+    car = 'car'
+    transit = 'transit'
 
 
 class NodeId(RootModel[int]):
@@ -117,6 +180,23 @@ class RoadId(RootModel[int]):
     ]
 
 
+class RoadLoad(BaseModel):
+    """
+    Peak-hour traffic on one road, both directions.
+    """
+
+    flow_ab: Annotated[float, Field(description='Vehicles per hour from `a` to `b`.')]
+    flow_ba: float
+    road: RoadId
+    time_ab_s: Annotated[
+        float, Field(description='Congested travel time from `a` to `b`, seconds.')
+    ]
+    time_ba_s: float
+    volume_capacity: Annotated[
+        float, Field(description="The busier direction's volume-to-capacity ratio.")
+    ]
+
+
 class RoadNode(BaseModel):
     id: NodeId
     pos: Point
@@ -135,6 +215,12 @@ class Seed(RootModel[int]):
 
 class StopId(RootModel[int]):
     root: Annotated[int, Field(description='A transit stop at a road node.', ge=0)]
+
+
+class StopLoad(BaseModel):
+    alightings: float
+    boardings: Annotated[float, Field(description='Riders boarding per hour.')]
+    stop: StopId
 
 
 class StreetId(RootModel[int]):
@@ -202,9 +288,45 @@ class ZoneId(RootModel[int]):
     ]
 
 
+class AccessTable(BaseModel):
+    """
+    Travel time from each zone (by zone id) to the nearest facility of `kind` by `mode`.
+    """
+
+    kind: FacilityKind
+    mode: Mode
+    times: Annotated[
+        list[TravelTime],
+        Field(
+            description='Indexed by zone id. Free-flow driving and timetable transit times, so exact.'
+        ),
+    ]
+
+
 class Bounds(BaseModel):
     max: Point
     min: Point
+
+
+class DerivedState(BaseModel):
+    """
+    The state derived from a world: what its layout means for the people in it.
+    """
+
+    accessibility: Annotated[
+        list[AccessTable],
+        Field(description='One table per (facility kind, mode). Exact integer times.'),
+    ]
+    assignment: AssignmentSummary
+    demand: DemandSummary
+    hubs: Annotated[list[HubLoad], Field(description='Indexed by hub id.')]
+    lines: Annotated[list[LineLoad], Field(description='Indexed by line id.')]
+    roads: Annotated[list[RoadLoad], Field(description='Indexed by road id.')]
+    stops: Annotated[list[StopLoad], Field(description='Indexed by stop id.')]
+    transit_walked_instead: Annotated[
+        float,
+        Field(description='Riders for whom walking all the way beat taking transit.'),
+    ]
 
 
 class DeterminismProbe(BaseModel):
@@ -344,6 +466,30 @@ class Zone(BaseModel):
     residents: Annotated[int, Field(ge=0)]
 
 
+class Analysis(BaseModel):
+    """
+    A world's derived state and its fingerprint, as served to clients.
+    """
+
+    derived: DerivedState
+    fingerprint: Annotated[
+        Fingerprint,
+        Field(
+            description='Fingerprint of `derived`: identical for the same world on every machine.'
+        ),
+    ]
+    synthetic: Annotated[
+        bool,
+        Field(
+            description='Always true: the analysis describes a made-up city (docs/PLAN.md S3).'
+        ),
+    ]
+    world: Annotated[
+        Fingerprint,
+        Field(description='Fingerprint of the world this was computed from.'),
+    ]
+
+
 class World(BaseModel):
     """
     A whole city.
@@ -381,6 +527,7 @@ class ApiTypes(BaseModel):
     Never sent anywhere: a container that puts every API type into one schema.
     """
 
+    analysis: Analysis
     determinism_probe: DeterminismProbe
     engine_info: EngineInfo
     generated_world: GeneratedWorld

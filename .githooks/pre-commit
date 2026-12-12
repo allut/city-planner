@@ -31,7 +31,7 @@ if touches '^frontend/'; then
   (cd "$root/frontend" && npm run -s type-check && npm run -s lint)
 fi
 
-if touches '^engine/crates/cp-core/src/'; then
+if touches '^engine/crates/cp-(core|world|worldgen|sim|api)/src/'; then
   echo "pre-commit: generated types"
   (cd "$root" && "$py" scripts/generate_types.py --check)
 fi

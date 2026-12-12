@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { GeneratedWorld, World } from '../api/generated/engine-types'
+import type { Analysis, GeneratedWorld, LineLoad, RoadLoad, World } from '../api/generated/engine-types'
 import {
   type View,
   formatDistance,
@@ -19,6 +19,16 @@ import {
   viewForBounds,
   zoomAt,
 } from './geometry'
+import {
+  ACCESS_BREAKS_MIN,
+  ACCESS_TARGET_MIN,
+  LOAD_BREAKS,
+  type Overlay,
+  RAMP,
+  accessMinutes,
+  classOf,
+  lineSegments,
+} from './overlay'
 import { LAND_USE_FILL, ROAD_STYLE, lineColour } from './palette'
 import { type Selection, selectionFromElement } from './selection'
 import styles from './WorldMap.module.css'
@@ -34,6 +44,9 @@ export interface Layers {
 interface Props {
   generated: GeneratedWorld
   layers: Layers
+  overlay: Overlay
+  /** Derived state for this world, once it has arrived. */
+  analysis: Analysis | null
   active: Selection | null
   onHover: (selection: Selection | null) => void
   onPick: (selection: Selection | null) => void
@@ -56,7 +69,7 @@ function fitView(world: World, size: Size): View {
 const ZOOM_STEP = 1.4
 const CLICK_SLOP_PX = 4
 
-export function WorldMap({ generated, layers, active, onHover, onPick }: Props) {
+export function WorldMap({ generated, layers, overlay, analysis, active, onHover, onPick }: Props) {
   const { world } = generated
   const frameRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -91,6 +104,12 @@ export function WorldMap({ generated, layers, active, onHover, onPick }: Props) 
   }
 
   const mpp = view && size ? view.w / size.w : 1 // metres per pixel
+
+  // What each layer shows under the current overlay. Without an analysis yet,
+  // the measured layer stays in its plain drawing style.
+  const zoneStyle = useMemo(() => zoneFills(world, overlay, analysis), [world, overlay, analysis])
+  const roadLoads = overlay.kind === 'traffic' ? (analysis?.derived.roads ?? null) : null
+  const lineLoads = overlay.kind === 'transit' ? (analysis?.derived.lines ?? null) : null
 
   const toWorld = useCallback(
     (clientX: number, clientY: number): [number, number] | null => {
@@ -192,9 +211,14 @@ export function WorldMap({ generated, layers, active, onHover, onPick }: Props) 
           onPointerLeave={() => onHover(null)}
           data-testid="world-map"
         >
-          {layers.zones && <ZoneLayer world={world} />}
-          {layers.roads && <RoadLayer world={world} />}
-          {layers.transit && <TransitLayer world={world} />}
+          <defs>
+            <pattern id="hatch" patternUnits="userSpaceOnUse" width={60} height={60} patternTransform="rotate(45)">
+              <line x1={0} y1={0} x2={0} y2={60} stroke="var(--hatch)" strokeWidth={16} strokeOpacity={0.55} />
+            </pattern>
+          </defs>
+          {layers.zones && <ZoneLayer world={world} fills={zoneStyle.fills} hatched={zoneStyle.hatched} />}
+          {layers.roads && <RoadLayer world={world} loads={roadLoads} muted={overlay.kind !== 'land_use' && !roadLoads} />}
+          {layers.transit && <TransitLayer world={world} loads={lineLoads} muted={overlay.kind === 'traffic'} />}
           {/* Labels sit under stops and facilities so they never hide a marker. */}
           {layers.labels && <LabelLayer world={world} mpp={mpp} />}
           {layers.transit && <StopLayer world={world} mpp={mpp} />}
@@ -236,14 +260,41 @@ export function WorldMap({ generated, layers, active, onHover, onPick }: Props) 
   )
 }
 
-const ZoneLayer = memo(function ZoneLayer({ world }: { world: World }) {
+interface ZoneStyle {
+  fills: string[]
+  /** Zones that miss the access target (or cannot reach the facility at all). */
+  hatched: boolean[]
+}
+
+function zoneFills(world: World, overlay: Overlay, analysis: Analysis | null): ZoneStyle {
+  const hatched = world.zones.map(() => false)
+  if (overlay.kind === 'land_use' || !analysis) {
+    return { fills: world.zones.map((z) => LAND_USE_FILL[z.land_use]), hatched }
+  }
+  if (overlay.kind !== 'access') {
+    return { fills: world.zones.map(() => 'var(--muted-zone)'), hatched }
+  }
+  const minutes = accessMinutes(analysis, overlay.facility, overlay.mode)
+  const fills = world.zones.map((z) => {
+    const m = minutes[z.id]
+    if (m == null) {
+      hatched[z.id] = true
+      return 'var(--seq-none)'
+    }
+    hatched[z.id] = m > ACCESS_TARGET_MIN
+    return RAMP[classOf(m, ACCESS_BREAKS_MIN)] ?? 'var(--seq-none)'
+  })
+  return { fills, hatched }
+}
+
+const ZoneLayer = memo(function ZoneLayer({ world, fills, hatched }: { world: World } & ZoneStyle) {
   return (
     <g>
       {world.zones.map((z) => (
         <polygon
           key={z.id}
           points={pointsAttr(z.outline)}
-          fill={LAND_USE_FILL[z.land_use]}
+          fill={fills[z.id]}
           stroke="var(--zone-edge)"
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
@@ -251,19 +302,45 @@ const ZoneLayer = memo(function ZoneLayer({ world }: { world: World }) {
           data-id={z.id}
         />
       ))}
+      {/* The hatch is a second cue next to colour: it marks zones over the target. */}
+      <g pointerEvents="none">
+        {world.zones.map((z) =>
+          hatched[z.id] ? <polygon key={z.id} points={pointsAttr(z.outline)} fill="url(#hatch)" /> : null,
+        )}
+      </g>
     </g>
   )
 })
 
-const RoadLayer = memo(function RoadLayer({ world }: { world: World }) {
+/** Stroke width per load class: busier roads draw heavier as well as darker. */
+const LOAD_WIDTH = [0.8, 1.3, 2, 2.8, 3.8, 5]
+
+interface RoadLayerProps {
+  world: World
+  /** Peak-hour loads, when the traffic overlay is on. */
+  loads: RoadLoad[] | null
+  /** Draw quietly, so another overlay stands out. */
+  muted: boolean
+}
+
+const RoadLayer = memo(function RoadLayer({ world, loads, muted }: RoadLayerProps) {
   const order = { local: 0, collector: 1, arterial: 2 } as const
-  const roads = [...world.roads].sort((a, b) => order[a.class] - order[b.class])
+  const vc = (id: number) => loads?.[id]?.volume_capacity ?? 0
+  const roads = [...world.roads].sort((a, b) =>
+    loads ? vc(a.id) - vc(b.id) : order[a.class] - order[b.class],
+  )
   return (
     <g strokeLinecap="round">
       {roads.map((r) => {
         const [x1, y1] = toSvg(world.nodes[r.a]?.pos ?? { x: 0, y: 0 })
         const [x2, y2] = toSvg(world.nodes[r.b]?.pos ?? { x: 0, y: 0 })
-        const style = ROAD_STYLE[r.class]
+        let style = ROAD_STYLE[r.class]
+        if (loads) {
+          const c = classOf(vc(r.id), LOAD_BREAKS)
+          style = { stroke: RAMP[c] ?? 'var(--muted-road)', width: LOAD_WIDTH[c] ?? 1 }
+        } else if (muted) {
+          style = { stroke: 'var(--muted-road)', width: style.width * 0.7 }
+        }
         return (
           <g key={r.id} data-kind="road" data-id={r.id}>
             <line
@@ -295,9 +372,50 @@ function pathPoints(world: World, nodes: number[]): string {
   return pointsAttr(nodes.map((n) => world.nodes[n]?.pos ?? { x: 0, y: 0 }))
 }
 
-const TransitLayer = memo(function TransitLayer({ world }: { world: World }) {
+interface TransitLayerProps {
+  world: World
+  /** Rider loads, when the transit overlay is on: each stop-to-stop segment is classed. */
+  loads: LineLoad[] | null
+  muted: boolean
+}
+
+const TransitLayer = memo(function TransitLayer({ world, loads, muted }: TransitLayerProps) {
+  if (loads) {
+    return (
+      <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+        {world.lines.map((line) => {
+          const load = loads[line.id]
+          const segments = lineSegments(world, line)
+          return (
+            <g key={line.id} data-kind="line" data-id={line.id}>
+              <polyline
+                points={pathPoints(world, line.path)}
+                stroke="var(--film)"
+                strokeWidth={9}
+                vectorEffect="non-scaling-stroke"
+              />
+              {segments.map((nodes, i) => {
+                const ratio = load ? (load.segment_loads[i] ?? 0) / load.capacity_pph : 0
+                const c = classOf(ratio, LOAD_BREAKS)
+                return (
+                  <polyline
+                    key={i}
+                    points={pathPoints(world, nodes)}
+                    stroke={RAMP[c]}
+                    strokeWidth={(LOAD_WIDTH[c] ?? 1) + 1.5}
+                    strokeDasharray={line.mode === 'bus' ? '7 3' : undefined}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )
+              })}
+            </g>
+          )
+        })}
+      </g>
+    )
+  }
   return (
-    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+    <g fill="none" strokeLinejoin="round" strokeLinecap="round" opacity={muted ? 0.35 : 1}>
       {world.lines.map((line) => {
         const width = line.mode === 'tram' ? 5 : 3
         const points = pathPoints(world, line.path)

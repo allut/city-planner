@@ -8,6 +8,7 @@
 pub mod api;
 pub mod fingerprint;
 pub mod ids;
+pub mod math;
 pub mod money;
 pub mod probe;
 pub mod rng;

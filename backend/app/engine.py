@@ -10,6 +10,7 @@ from functools import lru_cache
 import cityplanner_engine
 
 from app._generated.engine_types import (
+    Analysis,
     DeterminismProbe,
     EngineInfo,
     GeneratedWorld,
@@ -36,4 +37,16 @@ def generated_world_json(seed: int, size: WorldSize) -> bytes:
     """
     raw = cityplanner_engine.generate_world(seed, size.value)
     GeneratedWorld.model_validate_json(raw)
+    return raw.encode("utf-8")
+
+
+@lru_cache(maxsize=16)
+def analysis_json(seed: int, size: WorldSize) -> bytes:
+    """The engine's own bytes for a world's derived state, validated once.
+
+    A full recompute (about 0.1 s for a reference world), cached on the same
+    grounds as ``generated_world_json``.
+    """
+    raw = cityplanner_engine.analyze_world(seed, size.value)
+    Analysis.model_validate_json(raw)
     return raw.encode("utf-8")

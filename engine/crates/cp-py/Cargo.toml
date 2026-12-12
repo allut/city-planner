@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 cp-core.workspace = true
+cp-sim.workspace = true
 cp-world.workspace = true
 cp-worldgen.workspace = true
 pyo3.workspace = true

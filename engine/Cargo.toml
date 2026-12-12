@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 cp-api = { path = "crates/cp-api" }
 cp-core = { path = "crates/cp-core" }
+cp-sim = { path = "crates/cp-sim" }
 cp-world = { path = "crates/cp-world" }
 cp-worldgen = { path = "crates/cp-worldgen" }
 

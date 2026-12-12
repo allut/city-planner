@@ -1,6 +1,6 @@
 # City Planner Engine: Plan
 
-> Status: Phases 0–2 (planning, foundations, world generator) complete; Phase 3 (derived state) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
+> Status: Phases 0–3 (planning, foundations, world generator, derived state) complete; Phase 4 (rules language) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
 
 ## 1. What we are building
 
@@ -34,7 +34,7 @@ Continuous results need a tolerance because traffic assignment is iterative. A w
 
 The comparison always runs on the *same world state*. It does not compare two different histories, because the resolver is path-dependent by design.
 
-**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 5,000 road segments and 160 zones). Phase 3 measures a baseline, and the target is revisited then.
+**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 5,000 road segments and 160 zones). **Baseline (Phase 3, 2026-12-12):** a full recompute of the reference world takes about 100 ms in a release build (`cp analyze 42 --repeat 3`): networks 2 ms, accessibility 1.5 ms, zone-to-zone time tables 50 ms, demand 0.4 ms, traffic assignment 30 ms, transit loading 14 ms. The ≥ 10× target stands: a single local change should update in 10 ms or less. The time tables are the first thing the incremental path must avoid rebuilding.
 
 ### S2: Determinism
 
@@ -43,7 +43,7 @@ The same inputs must give **byte-identical** output across runs, threads and ope
 - **One RNG, seeded explicitly:** `ChaCha8Rng` from the seed, with sub-streams derived per subsystem, so adding a feature doesn't shift every later random draw. The engine never reads entropy, clocks or the environment.
 - **No hash-order dependence:** use `BTreeMap`/`BTreeSet` or sorted `Vec`s keyed by dense integer IDs. `HashMap` is allowed for lookup only, never iterated. A clippy `disallowed-types` lint enforces this.
 - **Integer travel times:** fixed-point deciseconds (`u32`). Shortest paths break ties by `(cost, node_id)`.
-- **Floats used carefully:** used only where unavoidable (traffic assignment). They are computed serially in a fixed order. The BPR curve's `(v/c)^4` is plain multiplication, and the engine avoids `powf`, transcendental functions and FMA, so results stay bit-identical across platforms.
+- **Floats used carefully:** used only where unavoidable (traffic assignment). They are computed serially in a fixed order. The BPR curve's `(v/c)^4` is plain multiplication, and the engine avoids `powf`, the platform's transcendental functions and FMA, so results stay bit-identical across platforms. Where the model needs `e^x` (the logit demand model), it uses `cp_core::math::exp`, built from basic IEEE 754 operations only.
 - **Parallelism with ordered results:** if `rayon` is used, results are collected by index and reduced in a fixed order.
 - **Golden hashes:** a stable hash of the world plus derived state after N ticks, for fixed seeds, is checked into tests.
 
@@ -228,6 +228,10 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
 | 2026-12-12 | Phase 2: the city model lives in its own crate, `cp-world`, because the simulation, rules and resolver all read it; `cp-api` bundles client-facing types so `cp-core` stays dependency-free. |
 | 2026-12-12 | Phase 2 (revised): the reference world is 50,000 residents on a 63×63 lattice of 150 m blocks: about 5,000 road segments, 160 zones of 600 m, 9 districts and 9 lines. The denser grid keeps the city about 9 km across instead of tripling its area. Generator version 2. |
+| 2026-12-12 | Phase 3: demand is one logit model for destination and mode together: a destination pulls `jobs × Σ e^U` over walk, car and transit, and mode shares are `e^U_m / Σ e^U`. Constants are set so the reference world splits about 60% car, 25% transit, 15% walk at 0.3 peak-hour trips per resident. The baseline city is uncongested (busiest road about 40% of capacity); growth scenarios in Phase 5 load it. |
+| 2026-12-12 | Phase 3: `e^x` is computed by `cp_core::math::exp` (Cody–Waite reduction and a degree-13 series, only + − × ÷), within 1e-15 of the platform's and identical on every platform. Golden bit patterns pin it. |
+| 2026-12-12 | Phase 3: transit loading is all-or-nothing on the fastest walk-and-ride path, with half the headway as the wait; there is no crowding feedback yet. Traffic assignment is Frank–Wolfe to a relative gap of 1e-4. |
+| 2026-12-12 | Phase 3: the analysis is a separate endpoint (`/api/analysis`) carrying the fingerprint of the world it was computed from, so the map draws first and the UI never paints one world with another world's figures. |
 | 2026-12-12 | Phase 2: the generator uses no floating point at all. Distances are integer square roots, compass directions use integer slope tests, and totals are apportioned by largest remainder. |
 | 2026-12-12 | Phase 2: the API serves the engine's own bytes after validating them. Re-serializing through Pydantic reorders fields, which would break byte-identical output. World responses are not HTTP-cached long-term, because the URL does not name the engine build. |
 

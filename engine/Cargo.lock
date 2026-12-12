@@ -103,6 +103,7 @@ name = "cp-api"
 version = "0.1.0"
 dependencies = [
  "cp-core",
+ "cp-sim",
  "cp-world",
  "cp-worldgen",
  "schemars",
@@ -116,6 +117,7 @@ dependencies = [
  "clap",
  "cp-api",
  "cp-core",
+ "cp-sim",
  "cp-world",
  "cp-worldgen",
  "serde",
@@ -139,9 +141,22 @@ name = "cp-py"
 version = "0.1.0"
 dependencies = [
  "cp-core",
+ "cp-sim",
  "cp-world",
  "cp-worldgen",
  "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cp-sim"
+version = "0.1.0"
+dependencies = [
+ "cp-core",
+ "cp-world",
+ "cp-worldgen",
+ "schemars",
  "serde",
  "serde_json",
 ]

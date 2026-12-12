@@ -1,12 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import styles from './App.module.css'
-import { getEngineInfo, getWorld } from './api/client'
+import { getAnalysis, getEngineInfo, getWorld } from './api/client'
 import type { WorldSize } from './api/generated/engine-types'
 import { Figures } from './components/Figures'
 import { Inspector } from './components/Inspector'
 import { Legend } from './components/Legend'
+import { OverlayPicker } from './components/OverlayPicker'
+import { PeakHour } from './components/PeakHour'
 import { TitleBlock } from './components/TitleBlock'
+import type { Overlay } from './map/overlay'
 import { type Layers, WorldMap } from './map/WorldMap'
 import { type Selection, buildIndex, sameSelection } from './map/selection'
 
@@ -21,6 +24,7 @@ const DEFAULT_LAYERS: Layers = {
 export default function App() {
   const [params, setParams] = useState<{ seed: number; size: WorldSize }>({ seed: 42, size: 'reference' })
   const [layers, setLayers] = useState(DEFAULT_LAYERS)
+  const [overlay, setOverlay] = useState<Overlay>({ kind: 'land_use' })
   const [hovered, setHovered] = useState<Selection | null>(null)
   const [pinned, setPinned] = useState<Selection | null>(null)
 
@@ -36,7 +40,18 @@ export default function App() {
     placeholderData: keepPreviousData,
   })
 
+  // Derived state comes separately, so the map draws before it is computed.
+  const analysisQuery = useQuery({
+    queryKey: ['analysis', params.seed, params.size],
+    queryFn: ({ signal }) => getAnalysis(params.seed, params.size, signal),
+    staleTime: Infinity,
+  })
+
   const generated = world.data
+  // Only ever paint a world with its own figures.
+  const analysis =
+    analysisQuery.data && generated && analysisQuery.data.world === generated.fingerprint ? analysisQuery.data : null
+  const analysisStatus = analysis ? 'ready' : analysisQuery.isError ? 'failed' : 'loading'
   const index = useMemo(() => (generated ? buildIndex(generated) : null), [generated])
 
   const generate = (seed: number, size: WorldSize) => {
@@ -56,6 +71,8 @@ export default function App() {
           <WorldMap
             generated={generated}
             layers={layers}
+            overlay={overlay}
+            analysis={analysis}
             active={hovered ?? pinned}
             onHover={setHovered}
             onPick={pick}
@@ -90,13 +107,16 @@ export default function App() {
         )}
         {generated && index && (
           <>
+            <OverlayPicker overlay={overlay} onChange={setOverlay} status={analysisStatus} />
             <Inspector
+              analysis={analysis}
               generated={generated}
               index={index}
               selection={hovered ?? pinned}
               pinned={!hovered && pinned !== null}
             />
             <Legend layers={layers} onChange={setLayers} />
+            {analysis && <PeakHour analysis={analysis} />}
             <Figures stats={generated.stats} />
           </>
         )}

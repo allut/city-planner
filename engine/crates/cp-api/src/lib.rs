@@ -6,6 +6,7 @@
 
 use cp_core::api::EngineInfo;
 use cp_core::probe::DeterminismProbe;
+use cp_sim::Analysis;
 use cp_worldgen::GeneratedWorld;
 use schemars::{JsonSchema, Schema, schema_for};
 
@@ -16,6 +17,7 @@ pub struct ApiTypes {
     engine_info: EngineInfo,
     determinism_probe: DeterminismProbe,
     generated_world: GeneratedWorld,
+    analysis: Analysis,
 }
 
 /// The JSON Schema of every API type, under `$defs`.
@@ -44,6 +46,11 @@ mod tests {
             "Zone",
             "RoadSegment",
             "TransitLine",
+            "Analysis",
+            "DerivedState",
+            "AccessTable",
+            "RoadLoad",
+            "HubLoad",
         ] {
             assert!(
                 defs.contains_key(name),

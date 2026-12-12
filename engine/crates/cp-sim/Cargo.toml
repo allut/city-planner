@@ -1,0 +1,21 @@
+[package]
+name = "cp-sim"
+description = "Derived state for a world: accessibility, travel demand, traffic and transit loads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cp-core.workspace = true
+cp-world.workspace = true
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+cp-worldgen.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

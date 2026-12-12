@@ -1,6 +1,6 @@
 [package]
 name = "cp-cli"
-description = "Command-line access to the city planner engine: schema export, probes, later scenarios and benchmarks"
+description = "Command-line access to the city planner engine: schema export, probes, analysis and benchmarks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,7 @@ path = "src/main.rs"
 clap.workspace = true
 cp-api.workspace = true
 cp-core.workspace = true
+cp-sim.workspace = true
 cp-world.workspace = true
 cp-worldgen.workspace = true
 serde.workspace = true

@@ -1,4 +1,4 @@
-import type { EngineInfo, GeneratedWorld } from '../api/generated/engine-types'
+import type { Analysis, EngineInfo, FacilityKind, GeneratedWorld, Mode } from '../api/generated/engine-types'
 
 export const engineInfo: EngineInfo = {
   name: 'cityplanner-engine',
@@ -113,6 +113,53 @@ export function tinyWorld(seed = 42): GeneratedWorld {
         },
       ],
       hubs: [{ id: 0, name: 'Central Interchange', stops: [0], passenger_limit: 4000 }],
+    },
+  }
+}
+
+/**
+ * Derived state for `tinyWorld`: the hospital is in the east zone, 600 m
+ * from the west zone; there are no schools, fire stations or parks.
+ */
+export function tinyAnalysis(seed = 42): Analysis {
+  const unreachable = 4_294_967_295
+  const kinds: FacilityKind[] = ['hospital', 'school', 'fire_station', 'park']
+  const modes: Mode[] = ['walk', 'car', 'transit']
+  const hospital: Record<Mode, number> = { walk: 4320, car: 432, transit: 2400 }
+  return {
+    world: tinyWorld(seed).fingerprint,
+    fingerprint: `${'b'.repeat(30)}${seed.toString(16).padStart(2, '0')}`,
+    synthetic: true,
+    derived: {
+      accessibility: kinds.flatMap((kind) =>
+        modes.map((mode) => ({
+          kind,
+          mode,
+          times: kind === 'hospital' ? [hospital[mode], 0] : [unreachable, unreachable],
+        })),
+      ),
+      demand: { trips: 264, walk_trips: 40, car_trips: 160, transit_trips: 64, vehicles: 133.3 },
+      assignment: {
+        converged: true,
+        iterations: 3,
+        relative_gap: 0.00002,
+        vehicle_hours: 3.2,
+        vehicle_km: 80,
+        max_volume_capacity: 0.95,
+      },
+      roads: [
+        { road: 0, flow_ab: 120, flow_ba: 0, time_ab_s: 22, time_ba_s: 21.6, volume_capacity: 0.033 },
+        { road: 1, flow_ab: 120, flow_ba: 0, time_ab_s: 22, time_ba_s: 21.6, volume_capacity: 0.033 },
+        { road: 2, flow_ab: 0, flow_ba: 0, time_ab_s: 36, time_ba_s: 36, volume_capacity: 0 },
+        { road: 3, flow_ab: 570, flow_ba: 13, time_ab_s: 41, time_ba_s: 36, volume_capacity: 0.95 },
+      ],
+      stops: [
+        { stop: 0, boardings: 64, alightings: 0 },
+        { stop: 1, boardings: 0, alightings: 64 },
+      ],
+      lines: [{ line: 0, capacity_pph: 2200, segment_loads: [64], peak_load: 64, peak_ratio: 0.029 }],
+      hubs: [{ hub: 0, passengers: 64, passenger_limit: 4000, ratio: 0.016 }],
+      transit_walked_instead: 0,
     },
   }
 }

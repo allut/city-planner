@@ -25,6 +25,19 @@
   --road-collector: #3e4b58;
   --road-local: #8794a0;
 
+  /* Overlays: one blue ramp, classed, light = little, dark = a lot. Zones and
+     roads not being measured fall back to quiet film tones. */
+  --seq-1: #b6d5f8;
+  --seq-2: #84b9f3;
+  --seq-3: #519ced;
+  --seq-4: #257de0;
+  --seq-5: #1b64be;
+  --seq-6: #0f4a96;
+  --seq-none: #c9d0d5;
+  --hatch: #f8fafa;
+  --muted-zone: #e2e7ea;
+  --muted-road: #b4bec6;
+
   --sans: 'Public Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
@@ -58,6 +71,18 @@
     --road-arterial: #e6ebef;
     --road-collector: #b5c0c9;
     --road-local: #66727d;
+
+    /* The same steps, reversed: on a dark sheet, little recedes into it. */
+    --seq-1: #0f4a96;
+    --seq-2: #1b64be;
+    --seq-3: #257de0;
+    --seq-4: #519ced;
+    --seq-5: #84b9f3;
+    --seq-6: #b6d5f8;
+    --seq-none: #3a444d;
+    --hatch: #141a20;
+    --muted-zone: #1b232a;
+    --muted-road: #3a454f;
   }
 }
 

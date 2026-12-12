@@ -9,6 +9,7 @@
 use cp_core::Seed;
 use cp_core::api::EngineInfo;
 use cp_core::probe::DeterminismProbe;
+use cp_sim::{Analysis, SimParams, compute};
 use cp_world::WorldSize;
 use cp_worldgen::{GeneratedWorld, WorldConfig};
 use pyo3::exceptions::PyValueError;
@@ -34,6 +35,23 @@ fn determinism_probe(py: Python<'_>, seed: u64) -> PyResult<String> {
 /// `size` is `"small"` or `"reference"`. Raises `ValueError` for a bad seed or size.
 #[pyfunction]
 fn generate_world(py: Python<'_>, seed: u64, size: &str) -> PyResult<String> {
+    let config = world_config(seed, size)?;
+    Ok(py.detach(|| to_json(&GeneratedWorld::new(config))))
+}
+
+/// Generates a world, computes its derived state from scratch, and returns it
+/// as JSON (an `Analysis`). Takes the same arguments as `generate_world`.
+#[pyfunction]
+fn analyze_world(py: Python<'_>, seed: u64, size: &str) -> PyResult<String> {
+    let config = world_config(seed, size)?;
+    Ok(py.detach(|| {
+        let generated = GeneratedWorld::new(config);
+        let derived = compute(&generated.world, &SimParams::default());
+        to_json(&Analysis::new(generated.fingerprint, derived))
+    }))
+}
+
+fn world_config(seed: u64, size: &str) -> PyResult<WorldConfig> {
     let seed = Seed::new(seed).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let size = match size {
         "small" => WorldSize::Small,
@@ -44,7 +62,7 @@ fn generate_world(py: Python<'_>, seed: u64, size: &str) -> PyResult<String> {
             )));
         }
     };
-    Ok(py.detach(|| to_json(&GeneratedWorld::new(WorldConfig { seed, size }))))
+    Ok(WorldConfig { seed, size })
 }
 
 fn to_json<T: serde::Serialize>(value: &T) -> String {
@@ -57,5 +75,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(engine_info, m)?)?;
     m.add_function(wrap_pyfunction!(determinism_probe, m)?)?;
     m.add_function(wrap_pyfunction!(generate_world, m)?)?;
+    m.add_function(wrap_pyfunction!(analyze_world, m)?)?;
     Ok(())
 }

@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.routers import engine, world
+from app.routers import analysis, engine, world
 
 app = FastAPI(
     title="City Planner API",
@@ -10,6 +10,7 @@ app = FastAPI(
 )
 app.include_router(engine.router)
 app.include_router(world.router)
+app.include_router(analysis.router)
 
 
 @app.get("/health")

@@ -1,4 +1,4 @@
-import type { DeterminismProbe, EngineInfo, GeneratedWorld, WorldSize } from './generated/engine-types'
+import type { Analysis, DeterminismProbe, EngineInfo, GeneratedWorld, WorldSize } from './generated/engine-types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -29,4 +29,9 @@ export function getProbe(seed: number, signal?: AbortSignal): Promise<Determinis
 export function getWorld(seed: number, size: WorldSize, signal?: AbortSignal): Promise<GeneratedWorld> {
   const query = new URLSearchParams({ seed: String(seed), size })
   return getJson(`/api/world?${query}`, signal)
+}
+
+export function getAnalysis(seed: number, size: WorldSize, signal?: AbortSignal): Promise<Analysis> {
+  const query = new URLSearchParams({ seed: String(seed), size })
+  return getJson(`/api/analysis?${query}`, signal)
 }

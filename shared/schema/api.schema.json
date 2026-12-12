@@ -4,6 +4,9 @@
   "description": "Never sent anywhere: a container that puts every API type into one schema.",
   "type": "object",
   "properties": {
+    "analysis": {
+      "$ref": "#/$defs/Analysis"
+    },
     "determinism_probe": {
       "$ref": "#/$defs/DeterminismProbe"
     },
@@ -17,9 +20,101 @@
   "required": [
     "engine_info",
     "determinism_probe",
-    "generated_world"
+    "generated_world",
+    "analysis"
   ],
   "$defs": {
+    "AccessTable": {
+      "description": "Travel time from each zone (by zone id) to the nearest facility of `kind` by `mode`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FacilityKind"
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode"
+        },
+        "times": {
+          "description": "Indexed by zone id. Free-flow driving and timetable transit times, so exact.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TravelTime"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "mode",
+        "times"
+      ]
+    },
+    "Analysis": {
+      "description": "A world's derived state and its fingerprint, as served to clients.",
+      "type": "object",
+      "properties": {
+        "derived": {
+          "$ref": "#/$defs/DerivedState"
+        },
+        "fingerprint": {
+          "description": "Fingerprint of `derived`: identical for the same world on every machine.",
+          "$ref": "#/$defs/Fingerprint"
+        },
+        "synthetic": {
+          "description": "Always true: the analysis describes a made-up city (docs/PLAN.md S3).",
+          "type": "boolean"
+        },
+        "world": {
+          "description": "Fingerprint of the world this was computed from.",
+          "$ref": "#/$defs/Fingerprint"
+        }
+      },
+      "required": [
+        "world",
+        "derived",
+        "fingerprint",
+        "synthetic"
+      ]
+    },
+    "AssignmentSummary": {
+      "type": "object",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "iterations": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "max_volume_capacity": {
+          "description": "The highest volume-to-capacity ratio on any link.",
+          "type": "number",
+          "format": "double"
+        },
+        "relative_gap": {
+          "description": "Relative gap at the end: 0 is a perfect equilibrium.",
+          "type": "number",
+          "format": "double"
+        },
+        "vehicle_hours": {
+          "description": "Total time spent driving in the peak hour, in vehicle-hours.",
+          "type": "number",
+          "format": "double"
+        },
+        "vehicle_km": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "iterations",
+        "relative_gap",
+        "converged",
+        "vehicle_hours",
+        "vehicle_km",
+        "max_volume_capacity"
+      ]
+    },
     "Bounds": {
       "type": "object",
       "properties": {
@@ -39,6 +134,103 @@
       "description": "An amount in whole credits (cr).",
       "type": "integer",
       "format": "int64"
+    },
+    "DemandSummary": {
+      "description": "Totals for display and checks.",
+      "type": "object",
+      "properties": {
+        "car_trips": {
+          "type": "number",
+          "format": "double"
+        },
+        "transit_trips": {
+          "type": "number",
+          "format": "double"
+        },
+        "trips": {
+          "description": "Person trips in the peak hour.",
+          "type": "number",
+          "format": "double"
+        },
+        "vehicles": {
+          "description": "Cars on the road in the peak hour.",
+          "type": "number",
+          "format": "double"
+        },
+        "walk_trips": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "trips",
+        "walk_trips",
+        "car_trips",
+        "transit_trips",
+        "vehicles"
+      ]
+    },
+    "DerivedState": {
+      "description": "The state derived from a world: what its layout means for the people in it.",
+      "type": "object",
+      "properties": {
+        "accessibility": {
+          "description": "One table per (facility kind, mode). Exact integer times.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccessTable"
+          }
+        },
+        "assignment": {
+          "$ref": "#/$defs/AssignmentSummary"
+        },
+        "demand": {
+          "$ref": "#/$defs/DemandSummary"
+        },
+        "hubs": {
+          "description": "Indexed by hub id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HubLoad"
+          }
+        },
+        "lines": {
+          "description": "Indexed by line id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LineLoad"
+          }
+        },
+        "roads": {
+          "description": "Indexed by road id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoadLoad"
+          }
+        },
+        "stops": {
+          "description": "Indexed by stop id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StopLoad"
+          }
+        },
+        "transit_walked_instead": {
+          "description": "Riders for whom walking all the way beat taking transit.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "accessibility",
+        "demand",
+        "assignment",
+        "roads",
+        "stops",
+        "lines",
+        "hubs",
+        "transit_walked_instead"
+      ]
     },
     "DeterminismProbe": {
       "description": "What the engine computed from one seed, and the fingerprint of it.",
@@ -262,6 +454,35 @@
       "format": "uint32",
       "minimum": 0
     },
+    "HubLoad": {
+      "type": "object",
+      "properties": {
+        "hub": {
+          "$ref": "#/$defs/HubId"
+        },
+        "passenger_limit": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "passengers": {
+          "description": "Boardings plus alightings at the hub's stops per hour.",
+          "type": "number",
+          "format": "double"
+        },
+        "ratio": {
+          "description": "`passengers / passenger_limit`.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "hub",
+        "passengers",
+        "passenger_limit",
+        "ratio"
+      ]
+    },
     "LandUse": {
       "type": "string",
       "enum": [
@@ -276,6 +497,52 @@
       "type": "integer",
       "format": "uint32",
       "minimum": 0
+    },
+    "LineLoad": {
+      "type": "object",
+      "properties": {
+        "capacity_pph": {
+          "description": "Riders the line can carry past a point per hour.",
+          "type": "number",
+          "format": "double"
+        },
+        "line": {
+          "$ref": "#/$defs/LineId"
+        },
+        "peak_load": {
+          "type": "number",
+          "format": "double"
+        },
+        "peak_ratio": {
+          "description": "`peak_load / capacity_pph`.",
+          "type": "number",
+          "format": "double"
+        },
+        "segment_loads": {
+          "description": "Riders on board between consecutive stops, per hour.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "required": [
+        "line",
+        "capacity_pph",
+        "segment_loads",
+        "peak_load",
+        "peak_ratio"
+      ]
+    },
+    "Mode": {
+      "description": "How a trip is made. `transit` includes walking to, from and between stops.",
+      "type": "string",
+      "enum": [
+        "walk",
+        "car",
+        "transit"
+      ]
     },
     "NodeId": {
       "description": "A road intersection or bend.",
@@ -314,6 +581,46 @@
       "type": "integer",
       "format": "uint32",
       "minimum": 0
+    },
+    "RoadLoad": {
+      "description": "Peak-hour traffic on one road, both directions.",
+      "type": "object",
+      "properties": {
+        "flow_ab": {
+          "description": "Vehicles per hour from `a` to `b`.",
+          "type": "number",
+          "format": "double"
+        },
+        "flow_ba": {
+          "type": "number",
+          "format": "double"
+        },
+        "road": {
+          "$ref": "#/$defs/RoadId"
+        },
+        "time_ab_s": {
+          "description": "Congested travel time from `a` to `b`, seconds.",
+          "type": "number",
+          "format": "double"
+        },
+        "time_ba_s": {
+          "type": "number",
+          "format": "double"
+        },
+        "volume_capacity": {
+          "description": "The busier direction's volume-to-capacity ratio.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "road",
+        "flow_ab",
+        "flow_ba",
+        "time_ab_s",
+        "time_ba_s",
+        "volume_capacity"
+      ]
     },
     "RoadNode": {
       "type": "object",
@@ -398,6 +705,28 @@
       "type": "integer",
       "format": "uint32",
       "minimum": 0
+    },
+    "StopLoad": {
+      "type": "object",
+      "properties": {
+        "alightings": {
+          "type": "number",
+          "format": "double"
+        },
+        "boardings": {
+          "description": "Riders boarding per hour.",
+          "type": "number",
+          "format": "double"
+        },
+        "stop": {
+          "$ref": "#/$defs/StopId"
+        }
+      },
+      "required": [
+        "stop",
+        "boardings",
+        "alightings"
+      ]
     },
     "Street": {
       "type": "object",
