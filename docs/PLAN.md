@@ -221,7 +221,8 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | The S1 definition in §2 is accepted. |
 | 2026-12-12 | Local-only for now: no deployment target. Phase 9 ships a documented local setup instead. |
 | 2026-12-12 | Public GitHub repository `city-planner`, MIT license. |
+| 2026-12-12 | Toolchain: Rust stable (1.100.1, `x86_64-pc-windows-msvc`) through rustup, with Visual Studio 2022 Build Tools (C++ workload). 2022 rather than 2026, because Rust's and maturin's MSVC detection is long proven against it. PyO3 0.30 and maturin 1.16 were verified building a CPython 3.14 extension. |
 
 ## 10. Open questions
 
-1. **Toolchain install:** Rust isn't installed, and neither are the MSVC Build Tools it needs on Windows. Phase 1 would install them with `winget` (Visual Studio Build Tools, C++ workload, a few GB) and `rustup`.
+None at the moment.
