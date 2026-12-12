@@ -34,7 +34,7 @@ Continuous results need a tolerance because traffic assignment is iterative. A w
 
 The comparison always runs on the *same world state*. It does not compare two different histories, because the resolver is path-dependent by design.
 
-**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 5,000 road segments and 160 zones). **Baseline (Phase 3, 2026-12-12):** a full recompute of the reference world takes about 100 ms in a release build (`cp analyze 42 --repeat 3`): networks 2 ms, accessibility 1.5 ms, zone-to-zone time tables 50 ms, demand 0.4 ms, traffic assignment 30 ms, transit loading 14 ms. The ≥ 10× target stands: a single local change should update in 10 ms or less. The time tables are the first thing the incremental path must avoid rebuilding.
+**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the **metropolis world** (about 4 million residents, built in Phase 5). **Baseline (Phase 3, 2026-12-12), on the 50k-resident reference world:** a full recompute takes about 100 ms in a release build (`cp analyze 42 --repeat 3`): networks 2 ms, accessibility 1.5 ms, zone-to-zone time tables 50 ms, demand 0.4 ms, traffic assignment 30 ms, transit loading 14 ms. Phase 5 records the metropolis baseline, which the ≥ 10× target is then measured against. On either world, the zone-to-zone time tables are the first thing the incremental path must avoid rebuilding.
 
 ### S2: Determinism
 
@@ -170,11 +170,11 @@ loop (until no hard violations, or depth/budget cap reached):
     for each violation (deterministic order: severity, then rule, then entity id):
         generate candidate remedies from the catalog
         score each by what-if evaluation: violation reduction and side effects per credit
-    choose a remedy set (greedy MVP; beam/local search in Phase 8)
+    choose a remedy set (greedy MVP; beam/local search in Phase 9)
     apply the remedies, logging each one with a link to the violation it addresses
 ```
 
-### Incremental strategy (Phase 6)
+### Incremental strategy (Phase 8)
 
 | Derived quantity | Incremental technique |
 |---|---|
@@ -197,11 +197,12 @@ Each phase ends with a demonstrable result and exit criteria that CI can check.
 | 2 | **World generator** | Seeded Nimbrook: districts, road hierarchy, zones, facilities, transit lines, name generator; read-only map view | Same seed gives byte-identical world JSON on both OSes; name denylist test passes; golden hashes checked in |
 | 3 | **Derived state (full)** | Routing, accessibility, demand, traffic assignment, transit load; heat-map overlays in the UI | Sanity tests on hand-built micro-worlds; performance baseline recorded |
 | 4 | **Rules language** | Grammar, parser, type checker, IR, evaluator, default rule pack, CodeMirror editor with highlighting and inline errors | Editing a rule in the UI updates violations; parser fuzzed with `cargo-fuzz` (no panics) |
-| 5 | **Engine MVP** | Changes, remedy catalog and cost model, greedy resolver, cascade loop, causal log, timeline and cascade view in the UI. Full recompute every step, correctness first. | The "new district" scenario gives a plausible multi-step chain that ends with all hard rules passing, and is identical across runs |
-| 6 | **Validator** | Differential harness (incremental vs full, initially full vs full), determinism checker, proptest-generated change sequences, Criterion benchmarks, validator panel in the UI | The harness runs in CI and reports per-quantity error |
-| 7 | **Incremental engine** | Dirty tracking, dynamic SSSP, warm-start assignment, incremental rule evaluation, what-if overlays | **S1 and S2 pass** over ≥ 50 seeds × 200 random changes; ≥ 10× speedup on single local changes |
-| 8 | **Adjustments** | Resolver quality: beam or local search; optimality gap measured against exhaustive search on small worlds; cost-model tuning; performance work | Plan cost improves measurably over greedy; S1/S2 still pass |
-| 9 | **Polish** | Scenario save/load and export, timeline scrubbing, language reference docs, one-command local setup | A fresh clone runs locally from the README alone |
+| 5 | **Metropolis** | A third world size, `metropolis`: about 4 million residents in a region 50–80 km across, with several centres, suburbs and a density gradient. Motorways and ring roads, avenues and main streets (local streets folded into each zone's connection to the network), about 40–60k road segments and 2,000–3,000 zones of about 1 km. Metro or rail as a transit mode. Derived state fast enough at that scale: ordered parallel searches, and a faster equilibrium method if Frank–Wolfe is too slow. Canvas or WebGL map rendering with less detail when zoomed out | Metropolis worlds pass `check` and match golden fingerprints on both OSes; full-recompute baseline recorded; the map stays responsive on a metropolis world; small and reference worlds unchanged |
+| 6 | **Engine MVP** | Changes, remedy catalog and cost model, greedy resolver, cascade loop, causal log, timeline and cascade view in the UI. Full recompute every step, correctness first. | The "new district" scenario gives a plausible multi-step chain that ends with all hard rules passing, and is identical across runs |
+| 7 | **Validator** | Differential harness (incremental vs full, initially full vs full), determinism checker, proptest-generated change sequences, Criterion benchmarks, validator panel in the UI | The harness runs in CI and reports per-quantity error |
+| 8 | **Incremental engine** | Dirty tracking, dynamic SSSP, warm-start assignment, incremental rule evaluation, what-if overlays | **S1 and S2 pass** over ≥ 50 seeds × 200 random changes; ≥ 10× speedup on single local changes on the metropolis world |
+| 9 | **Adjustments** | Resolver quality: beam or local search; optimality gap measured against exhaustive search on small worlds; cost-model tuning; performance work | Plan cost improves measurably over greedy; S1/S2 still pass |
+| 10 | **Polish** | Scenario save/load and export, timeline scrubbing, language reference docs, one-command local setup | A fresh clone runs locally from the README alone |
 
 The validator comes *before* the incremental engine on purpose. Incremental code is then built against a working oracle, test-first, rather than checked after the fact.
 
@@ -211,7 +212,7 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 |---|---|
 | Warm-started equilibrium drifts beyond 1% on large changes | Tighter relative-gap threshold on incremental runs; automatic fallback to a full recompute when the change's footprint exceeds a threshold |
 | Cross-platform float differences break S2 | Integer travel times; serial float reductions; no `powf`/FMA; Linux + Windows golden hashes in CI from Phase 1 |
-| Greedy resolver makes silly choices ("widen every road") | Remedy scoring includes induced side-effects through what-if evaluation; Phase 8 beam search plus an optimality-gap benchmark |
+| Greedy resolver makes silly choices ("widen every road") | Remedy scoring includes induced side-effects through what-if evaluation; Phase 9 beam search plus an optimality-gap benchmark |
 | Cascades that never end (A fixes B breaks A) | Depth and budget caps, cycle detection on (rule, entity) pairs, and an "unresolved" outcome surfaced in the UI |
 | The DSL grows into a general-purpose language | Keep it declarative: no loops, no user functions; extend only with new predicates and entity types |
 | Windows Rust toolchain friction | MSVC Build Tools + rustup set up in Phase 1, with a devcontainer as a fallback |
@@ -221,14 +222,15 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | Date | Decision |
 |---|---|
 | 2026-12-12 | The S1 definition in §2 is accepted. |
-| 2026-12-12 | Local-only for now: no deployment target. Phase 9 ships a documented local setup instead. |
+| 2026-12-12 | Local-only for now: no deployment target. Phase 10 ships a documented local setup instead. |
 | 2026-12-12 | Public GitHub repository `city-planner`, MIT license. |
 | 2026-12-12 | Toolchain: Rust stable (1.100.1, `x86_64-pc-windows-msvc`) through rustup, with Visual Studio 2022 Build Tools (C++ workload). 2022 rather than 2026, because Rust's and maturin's MSVC detection is long proven against it. PyO3 0.30 and maturin 1.16 were verified building a CPython 3.14 extension. |
 | 2026-12-12 | Phase 1: the API across Rust → Python is JSON strings validated by Pydantic models generated from the Rust types' JSON Schema, not PyO3 classes. One schema then drives Python and TypeScript, and the boundary is checked on every call. |
 | 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
 | 2026-12-12 | Phase 2: the city model lives in its own crate, `cp-world`, because the simulation, rules and resolver all read it; `cp-api` bundles client-facing types so `cp-core` stays dependency-free. |
 | 2026-12-12 | Phase 2 (revised): the reference world is 50,000 residents on a 63×63 lattice of 150 m blocks: about 5,000 road segments, 160 zones of 600 m, 9 districts and 9 lines. The denser grid keeps the city about 9 km across instead of tripling its area. Generator version 2. |
-| 2026-12-12 | Phase 3: demand is one logit model for destination and mode together: a destination pulls `jobs × Σ e^U` over walk, car and transit, and mode shares are `e^U_m / Σ e^U`. Constants are set so the reference world splits about 60% car, 25% transit, 15% walk at 0.3 peak-hour trips per resident. The baseline city is uncongested (busiest road about 40% of capacity); growth scenarios in Phase 5 load it. |
+| 2026-12-12 | A metropolis-scale world (about 4 million residents) becomes Phase 5, after the rules language, because the rules don't depend on city size. It is a third world size: small and reference stay as fast worlds for tests and development, and keep their fingerprints. The S1 speed target is measured on the metropolis. Later phases are renumbered. |
+| 2026-12-12 | Phase 3: demand is one logit model for destination and mode together: a destination pulls `jobs × Σ e^U` over walk, car and transit, and mode shares are `e^U_m / Σ e^U`. Constants are set so the reference world splits about 60% car, 25% transit, 15% walk at 0.3 peak-hour trips per resident. The baseline city is uncongested (busiest road about 40% of capacity); growth scenarios in Phase 6 load it. |
 | 2026-12-12 | Phase 3: `e^x` is computed by `cp_core::math::exp` (Cody–Waite reduction and a degree-13 series, only + − × ÷), within 1e-15 of the platform's and identical on every platform. Golden bit patterns pin it. |
 | 2026-12-12 | Phase 3: transit loading is all-or-nothing on the fastest walk-and-ride path, with half the headway as the wait; there is no crowding feedback yet. Traffic assignment is Frank–Wolfe to a relative gap of 1e-4. |
 | 2026-12-12 | Phase 3: the analysis is a separate endpoint (`/api/analysis`) carrying the fingerprint of the world it was computed from, so the map draws first and the UI never paints one world with another world's figures. |

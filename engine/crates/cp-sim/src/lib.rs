@@ -2,7 +2,7 @@
 //!
 //! [`compute`] is the full recompute: travel networks, accessibility to
 //! facilities, peak-hour demand, traffic assignment and transit loading, from
-//! scratch. Phase 7 adds the incremental path, which must agree with this one
+//! scratch. Phase 8 adds the incremental path, which must agree with this one
 //! (docs/PLAN.md S1).
 
 pub mod access;

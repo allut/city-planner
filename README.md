@@ -2,7 +2,7 @@
 
 > A planning engine for a fictional, continuously growing city. Every change sets off a chain of consequences, and the engine finds the cheapest effective way to resolve each one.
 
-**Status:** Phase 3 (derived state) is done: the engine generates Nimbrook from a seed and models its peak hour: travel times to the nearest facilities, trips between zones, traffic on every road and riders on every line. The app draws it as a zoning map with heat-map overlays you can pan, zoom and inspect. The zoning rules language comes next. See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
+**Status:** Phase 3 (derived state) is done: the engine generates Nimbrook from a seed and models its peak hour: travel times to the nearest facilities, trips between zones, traffic on every road and riders on every line. The app draws it as a zoning map with heat-map overlays you can pan, zoom and inspect. The zoning rules language comes next, then a metropolis-sized world of about 4 million people. See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
 
 ## The idea
 
