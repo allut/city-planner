@@ -13,6 +13,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 cp-core.workspace = true
+cp-world.workspace = true
+cp-worldgen.workspace = true
 pyo3.workspace = true
 serde.workspace = true
 serde_json.workspace = true

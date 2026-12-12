@@ -1,0 +1,20 @@
+[package]
+name = "cp-api"
+description = "Every type the engine exposes to clients, bundled into one JSON Schema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cp-core.workspace = true
+cp-world.workspace = true
+cp-worldgen.workspace = true
+schemars.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

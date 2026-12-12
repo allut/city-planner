@@ -9,13 +9,32 @@
     },
     "engine_info": {
       "$ref": "#/$defs/EngineInfo"
+    },
+    "generated_world": {
+      "$ref": "#/$defs/GeneratedWorld"
     }
   },
   "required": [
     "engine_info",
-    "determinism_probe"
+    "determinism_probe",
+    "generated_world"
   ],
   "$defs": {
+    "Bounds": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Point"
+        },
+        "min": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ]
+    },
     "Credits": {
       "description": "An amount in whole credits (cr).",
       "type": "integer",
@@ -69,6 +88,44 @@
         "fingerprint"
       ]
     },
+    "District": {
+      "type": "object",
+      "properties": {
+        "center": {
+          "$ref": "#/$defs/Point"
+        },
+        "id": {
+          "$ref": "#/$defs/DistrictId"
+        },
+        "kind": {
+          "$ref": "#/$defs/DistrictKind"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "center"
+      ]
+    },
+    "DistrictId": {
+      "description": "A district: a named part of the city.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "DistrictKind": {
+      "description": "`centre` is the commercial, dense city centre; there is exactly one.",
+      "type": "string",
+      "enum": [
+        "centre",
+        "residential",
+        "industrial"
+      ]
+    },
     "EngineInfo": {
       "description": "The engine's identity, as shown in the UI.",
       "type": "object",
@@ -97,10 +154,237 @@
         "max_seed"
       ]
     },
+    "Facility": {
+      "type": "object",
+      "properties": {
+        "capacity": {
+          "description": "Beds for a hospital, pupils for a school, crews for a fire station; none for a park.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/FacilityId"
+        },
+        "kind": {
+          "$ref": "#/$defs/FacilityKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "zone": {
+          "$ref": "#/$defs/ZoneId"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "zone"
+      ]
+    },
+    "FacilityId": {
+      "description": "A hospital, school, fire station or park.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "FacilityKind": {
+      "type": "string",
+      "enum": [
+        "hospital",
+        "school",
+        "fire_station",
+        "park"
+      ]
+    },
     "Fingerprint": {
       "description": "A 128-bit XXH3 fingerprint of a value's canonical JSON, as 32 lowercase hex digits.",
       "type": "string",
       "pattern": "^[0-9a-f]{32}$"
+    },
+    "GeneratedWorld": {
+      "description": "A generated world with its summary figures and fingerprint, as served to clients.",
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "description": "Fingerprint of `world`. The same seed and size give the same value on every machine.",
+          "$ref": "#/$defs/Fingerprint"
+        },
+        "stats": {
+          "$ref": "#/$defs/WorldStats"
+        },
+        "world": {
+          "$ref": "#/$defs/World"
+        }
+      },
+      "required": [
+        "world",
+        "stats",
+        "fingerprint"
+      ]
+    },
+    "Hub": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/HubId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passenger_limit": {
+          "description": "Peak-hour boardings plus transfers the hub can handle.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StopId"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "stops",
+        "passenger_limit"
+      ]
+    },
+    "HubId": {
+      "description": "An interchange: a stop where several lines meet.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "LandUse": {
+      "type": "string",
+      "enum": [
+        "residential",
+        "commercial",
+        "industrial",
+        "park"
+      ]
+    },
+    "LineId": {
+      "description": "A transit line.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "NodeId": {
+      "description": "A road intersection or bend.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "Point": {
+      "description": "A point in metres. x grows east, y grows north.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "RoadClass": {
+      "type": "string",
+      "enum": [
+        "arterial",
+        "collector",
+        "local"
+      ]
+    },
+    "RoadId": {
+      "description": "A two-way road segment between two nodes.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "RoadNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "pos": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "required": [
+        "id",
+        "pos"
+      ]
+    },
+    "RoadSegment": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "description": "The lower node id; segments are two-way.",
+          "$ref": "#/$defs/NodeId"
+        },
+        "b": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "capacity_vph": {
+          "description": "Vehicles per hour in each direction at capacity.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "class": {
+          "$ref": "#/$defs/RoadClass"
+        },
+        "id": {
+          "$ref": "#/$defs/RoadId"
+        },
+        "lanes": {
+          "description": "Lanes in each direction.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "length_m": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "speed_kmh": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "street": {
+          "$ref": "#/$defs/StreetId"
+        }
+      },
+      "required": [
+        "id",
+        "street",
+        "a",
+        "b",
+        "class",
+        "length_m",
+        "lanes",
+        "speed_kmh",
+        "capacity_vph"
+      ]
     },
     "Seed": {
       "description": "The seed a world is generated and simulated from.\n\nCapped at 2^53 − 1 so it survives a round trip through a JavaScript\n`number` in the frontend without losing precision.",
@@ -109,8 +393,425 @@
       "maximum": 9007199254740991,
       "minimum": 0
     },
+    "StopId": {
+      "description": "A transit stop at a road node.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "Street": {
+      "type": "object",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/RoadClass"
+        },
+        "id": {
+          "$ref": "#/$defs/StreetId"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "class"
+      ]
+    },
+    "StreetId": {
+      "description": "A named street: a run of road segments.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "TransitLine": {
+      "type": "object",
+      "properties": {
+        "headway_s": {
+          "description": "Seconds between departures.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/LineId"
+        },
+        "mode": {
+          "$ref": "#/$defs/TransitMode"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Every road node the line passes, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeId"
+          }
+        },
+        "stops": {
+          "description": "The stops served, in path order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StopId"
+          }
+        },
+        "vehicle_capacity": {
+          "description": "Passengers per vehicle.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mode",
+        "path",
+        "stops",
+        "headway_s",
+        "vehicle_capacity"
+      ]
+    },
+    "TransitMode": {
+      "type": "string",
+      "enum": [
+        "bus",
+        "tram"
+      ]
+    },
+    "TransitStop": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/StopId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "node": {
+          "$ref": "#/$defs/NodeId"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "node"
+      ]
+    },
     "TravelTime": {
       "description": "A travel time in deciseconds (tenths of a second).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "World": {
+      "description": "A whole city.",
+      "type": "object",
+      "properties": {
+        "districts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/District"
+          }
+        },
+        "facilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Facility"
+          }
+        },
+        "hubs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hub"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransitLine"
+          }
+        },
+        "meta": {
+          "$ref": "#/$defs/WorldMeta"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoadNode"
+          }
+        },
+        "roads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoadSegment"
+          }
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransitStop"
+          }
+        },
+        "streets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Street"
+          }
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Zone"
+          }
+        }
+      },
+      "required": [
+        "meta",
+        "districts",
+        "nodes",
+        "streets",
+        "roads",
+        "zones",
+        "facilities",
+        "stops",
+        "lines",
+        "hubs"
+      ]
+    },
+    "WorldMeta": {
+      "type": "object",
+      "properties": {
+        "bounds": {
+          "description": "The axis-aligned bounds of everything in the world.",
+          "$ref": "#/$defs/Bounds"
+        },
+        "city": {
+          "description": "Always \"Nimbrook\": the one fictional city this project models.",
+          "type": "string"
+        },
+        "generator_version": {
+          "description": "Bumped whenever the generator's output changes for an existing seed.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seed": {
+          "$ref": "#/$defs/Seed"
+        },
+        "size": {
+          "$ref": "#/$defs/WorldSize"
+        },
+        "synthetic": {
+          "description": "Always true: nothing in a world describes a real place or person.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "city",
+        "seed",
+        "size",
+        "generator_version",
+        "synthetic",
+        "bounds"
+      ]
+    },
+    "WorldSize": {
+      "description": "Which generator settings a world was made with: `small` has about 6,000\nresidents and is fast (most tests use it); `reference` has 50,000 residents\nand about 1,700 road segments, and is the performance reference.",
+      "type": "string",
+      "enum": [
+        "small",
+        "reference"
+      ]
+    },
+    "WorldStats": {
+      "type": "object",
+      "properties": {
+        "arterial_km": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "bus_lines": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "collector_km": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "commercial_zones": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "districts": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "fire_stations": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "hospitals": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "hubs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "industrial_zones": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "jobs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "local_km": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "park_zones": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "parks": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "residential_zones": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "residents": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "road_nodes": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "road_segments": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "schools": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "stops": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "tram_lines": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "zones": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "residents",
+        "jobs",
+        "districts",
+        "zones",
+        "residential_zones",
+        "commercial_zones",
+        "industrial_zones",
+        "park_zones",
+        "road_nodes",
+        "road_segments",
+        "arterial_km",
+        "collector_km",
+        "local_km",
+        "hospitals",
+        "schools",
+        "fire_stations",
+        "parks",
+        "tram_lines",
+        "bus_lines",
+        "stops",
+        "hubs"
+      ]
+    },
+    "Zone": {
+      "type": "object",
+      "properties": {
+        "access_node": {
+          "description": "The road node trips to and from this zone start and end at.",
+          "$ref": "#/$defs/NodeId"
+        },
+        "centroid": {
+          "$ref": "#/$defs/Point"
+        },
+        "district": {
+          "$ref": "#/$defs/DistrictId"
+        },
+        "id": {
+          "$ref": "#/$defs/ZoneId"
+        },
+        "jobs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "land_use": {
+          "$ref": "#/$defs/LandUse"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outline": {
+          "description": "Corners, counter-clockwise.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "residents": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "district",
+        "land_use",
+        "access_node",
+        "centroid",
+        "outline",
+        "residents",
+        "jobs"
+      ]
+    },
+    "ZoneId": {
+      "description": "A zone: a block of land with one land use.",
       "type": "integer",
       "format": "uint32",
       "minimum": 0

@@ -1,6 +1,6 @@
 # City Planner Engine: Plan
 
-> Status: Phases 0 (planning) and 1 (foundations) complete; Phase 2 (world generator) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
+> Status: Phases 0–2 (planning, foundations, world generator) complete; Phase 3 (derived state) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
 
 ## 1. What we are building
 
@@ -34,7 +34,7 @@ Continuous results need a tolerance because traffic assignment is iterative. A w
 
 The comparison always runs on the *same world state*. It does not compare two different histories, because the resolver is path-dependent by design.
 
-**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (about 50k residents, 2k road segments). Phase 3 measures a baseline, and the target is revisited then.
+**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 1,700 road segments and 200 zones). Phase 3 measures a baseline, and the target is revisited then.
 
 ### S2: Determinism
 
@@ -87,7 +87,9 @@ city-planner/
 ├── engine/                 Cargo workspace
 │   └── crates/
 │       ├── cp-core/        IDs, fixed-point time, deterministic RNG and collections, stable hashing
+│       ├── cp-world/       the city model, consistency checks, road graph
 │       ├── cp-worldgen/    seeded fictional world generator and name generator
+│       ├── cp-api/         every client-facing type, bundled into one JSON Schema
 │       ├── cp-sim/         derived state: routing, accessibility, demand, traffic assignment, transit load
 │       ├── cp-rules/       zoning language: lexer, parser, type checker, IR, evaluator
 │       ├── cp-resolve/     remedy catalog, cost model, resolver
@@ -224,6 +226,10 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | Toolchain: Rust stable (1.100.1, `x86_64-pc-windows-msvc`) through rustup, with Visual Studio 2022 Build Tools (C++ workload). 2022 rather than 2026, because Rust's and maturin's MSVC detection is long proven against it. PyO3 0.30 and maturin 1.16 were verified building a CPython 3.14 extension. |
 | 2026-12-12 | Phase 1: the API across Rust → Python is JSON strings validated by Pydantic models generated from the Rust types' JSON Schema, not PyO3 classes. One schema then drives Python and TypeScript, and the boundary is checked on every call. |
 | 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
+| 2026-12-12 | Phase 2: the city model lives in its own crate, `cp-world`, because the simulation, rules and resolver all read it; `cp-api` bundles client-facing types so `cp-core` stays dependency-free. |
+| 2026-12-12 | Phase 2: the reference world is 50,000 residents on a 37×37 lattice (about 1,700 road segments, 200 zones, 9 districts, 9 lines), not the 2,000 segments first estimated. |
+| 2026-12-12 | Phase 2: the generator uses no floating point at all. Distances are integer square roots, compass directions use integer slope tests, and totals are apportioned by largest remainder. |
+| 2026-12-12 | Phase 2: the API serves the engine's own bytes after validating them. Re-serializing through Pydantic reorders fields, which would break byte-identical output. World responses are not HTTP-cached long-term, because the URL does not name the engine build. |
 
 ## 10. Open questions
 

@@ -1,84 +1,105 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render as rtlRender, screen } from '@testing-library/react'
+import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { DeterminismProbe, EngineInfo } from './api/generated/engine-types'
+import { engineInfo, tinyWorld } from './test/fixtures'
 
-function render(ui: React.ReactElement) {
+beforeAll(() => {
+  // jsdom has no layout: give the map frame a size so it renders.
+  globalThis.ResizeObserver = class {
+    private readonly cb: ResizeObserverCallback
+    constructor(cb: ResizeObserverCallback) {
+      this.cb = cb
+    }
+    observe(target: Element) {
+      this.cb([{ target, contentRect: { width: 800, height: 600 } } as ResizeObserverEntry], this as never)
+    }
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
+
+function render(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return rtlRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
 
-const info: EngineInfo = {
-  name: 'cityplanner-engine',
-  version: '0.1.0',
-  synthetic: true,
-  max_seed: 2 ** 53 - 1,
-}
-
-function probe(seed: number, fingerprint: string): DeterminismProbe {
-  return {
-    seed,
-    synthetic: true,
-    travel_times: [9050],
-    costs: [1_250_000],
-    order: [1, 0],
-    fingerprint,
-  }
-}
-
-function mockApi(probes: DeterminismProbe[]) {
-  const queue = [...probes]
+function mockApi() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const url = String(input)
-    const body = url.startsWith('/api/engine/info') ? info : queue.shift()
+    const url = new URL(String(input), 'http://test')
+    const body = url.pathname === '/api/engine/info' ? engineInfo : tinyWorld(Number(url.searchParams.get('seed')))
     return new Response(JSON.stringify(body), { status: 200 })
   })
 }
 
 describe('App', () => {
-  it('always shows the synthetic-world badge', async () => {
-    mockApi([probe(42, 'a'.repeat(32))])
+  it('marks the world as synthetic before and after it loads', async () => {
+    mockApi()
     render(<App />)
     expect(screen.getByText('Synthetic world')).toBeInTheDocument()
-    expect(await screen.findByText(/cityplanner-engine/)).toBeInTheDocument()
+    await screen.findByTestId('world-map')
+    expect(screen.getByText('Synthetic world')).toBeInTheDocument()
   })
 
-  it('renders probe values with engine formatting', async () => {
-    mockApi([probe(42, 'a'.repeat(32))])
+  it('draws every zone and shows the engine’s figures', async () => {
+    mockApi()
     render(<App />)
-    expect(await screen.findByText('15m 05s')).toBeInTheDocument()
-    expect(screen.getByText('1,250,000 cr')).toBeInTheDocument()
-    expect(screen.getByTestId('fingerprint')).toHaveTextContent('a'.repeat(32))
+    const map = await screen.findByTestId('world-map')
+    expect(map.querySelectorAll('[data-kind="zone"]')).toHaveLength(2)
+    expect(map.querySelectorAll('[data-kind="line"]')).toHaveLength(1)
+    const figures = screen.getByRole('region', { name: 'Figures' })
+    expect(within(figures).getByText('1,200')).toBeInTheDocument()
+    expect(screen.getByTestId('fingerprint')).toHaveTextContent(/^2a/)
   })
 
-  it('confirms an identical rerun', async () => {
-    mockApi([probe(42, 'a'.repeat(32)), probe(42, 'a'.repeat(32))])
+  it('describes what the pointer is over', async () => {
+    mockApi()
     render(<App />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Run seed 42 again' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Identical fingerprint')
+    const map = await screen.findByTestId('world-map')
+    const zone = map.querySelector('[data-kind="zone"][data-id="0"]')
+    if (!zone) throw new Error('zone not drawn')
+    fireEvent.pointerMove(zone)
+    const details = screen.getByRole('region', { name: 'Details' })
+    expect(within(details).getByText('Quillhaven West')).toBeInTheDocument()
+    expect(within(details).getByText('Residential zone')).toBeInTheDocument()
   })
 
-  it('flags a mismatched rerun', async () => {
-    mockApi([probe(42, 'a'.repeat(32)), probe(42, 'b'.repeat(32))])
+  it('hides a layer when its legend box is unticked', async () => {
+    mockApi()
     render(<App />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Run seed 42 again' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Mismatch')
+    const map = await screen.findByTestId('world-map')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Transit' }))
+    expect(map.querySelectorAll('[data-kind="line"]')).toHaveLength(0)
+  })
+
+  it('requests a new world for a new seed and size', async () => {
+    const fetchSpy = mockApi()
+    render(<App />)
+    await screen.findByTestId('world-map')
+    const seed = screen.getByLabelText('Seed')
+    await userEvent.clear(seed)
+    await userEvent.type(seed, '7')
+    await userEvent.selectOptions(screen.getByLabelText('Size'), 'small')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    expect(await screen.findByTestId('fingerprint')).toHaveTextContent(/^07/)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/world?seed=7&size=small', expect.anything())
   })
 
   it('rejects seeds above the maximum', async () => {
-    mockApi([probe(42, 'a'.repeat(32))])
+    mockApi()
     render(<App />)
-    const input = await screen.findByLabelText('Seed')
-    await userEvent.clear(input)
-    await userEvent.type(input, '9007199254740992')
-    expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
+    await screen.findByTestId('world-map')
+    const seed = screen.getByLabelText('Seed')
+    await userEvent.clear(seed)
+    await userEvent.type(seed, '9007199254740992')
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
   })
 
   it('explains when the engine is unreachable', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 502 }))
     render(<App />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Engine unreachable')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Start the backend on port 8000')
   })
 })

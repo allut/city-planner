@@ -2,13 +2,14 @@
 
 from fastapi import FastAPI
 
-from app.routers import engine
+from app.routers import engine, world
 
 app = FastAPI(
     title="City Planner API",
     description="Planning engine for a fictional city. All data is synthetic.",
 )
 app.include_router(engine.router)
+app.include_router(world.router)
 
 
 @app.get("/health")

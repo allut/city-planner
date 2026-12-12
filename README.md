@@ -2,7 +2,7 @@
 
 > A planning engine for a fictional, continuously growing city. Every change sets off a chain of consequences, and the engine finds the cheapest effective way to resolve each one.
 
-**Status:** Phase 1 (foundations) is done: the Rust engine runs inside FastAPI and the React app shows what it computes. There is no city yet; that comes in Phase 2. See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
+**Status:** Phase 2 (world generator) is done: the engine generates Nimbrook from a seed, and the app draws it as a zoning map you can pan, zoom and inspect. Traffic, travel times and rules come next. See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
 
 ## The idea
 
@@ -51,7 +51,8 @@ After any change under `engine/`, run `maturin develop` again so the backend pic
 
 ```
 city-planner/
-├── engine/          Rust workspace: cp-core (determinism primitives), cp-cli (`cp`), cp-py (Python module)
+├── engine/          Rust workspace: cp-core (determinism primitives), cp-world (city model),
+│                    cp-worldgen (generator), cp-api (API schema), cp-cli (`cp`), cp-py (Python module)
 ├── backend/         FastAPI app and pytest suite
 ├── frontend/        Vite + React app and Vitest suite
 ├── shared/schema/   JSON Schema of the API types, generated from Rust
@@ -66,7 +67,8 @@ city-planner/
 # Engine, from engine/
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p cp-cli -- probe 42      # the determinism probe for a seed
+cargo run -p cp-cli -- world 42 --summary         # a reference world's figures and fingerprint
+cargo run -p cp-cli -- world 7 --size small       # a small world as JSON
 
 # Backend, from backend/ with the venv active
 pytest
@@ -76,8 +78,10 @@ ruff check . ../scripts && mypy app tests ../scripts
 npm test && npm run type-check && npm run lint
 ```
 
-- **API types come from Rust.** After changing a type in `engine/crates/cp-core/src/api.rs` or anything it contains, run `python scripts/generate_types.py` with the backend venv active, and commit the regenerated files with the change. CI fails if they are stale.
-- **Golden fingerprints pin determinism.** `cp-core`'s probe tests and the backend's API test check fixed fingerprints on Linux and Windows. If a deliberate change moves them, update them in the same commit and say why.
+- **API types come from Rust.** After changing a type reachable from `engine/crates/cp-api/src/lib.rs`, run `python scripts/generate_types.py` with the backend venv active, and commit the regenerated files with the change. CI fails if they are stale.
+- **Golden fingerprints pin determinism.** `cp-core`'s probe tests, `cp-worldgen`'s world tests and the backend's API tests check fixed fingerprints on Linux and Windows. If a deliberate generator change moves them, bump `GENERATOR_VERSION`, update them in the same commit and say why.
+- **Generated names must stay invented.** `engine/crates/cp-worldgen/src/real_places_denylist.txt` lists real places, and a test checks every name the generator can produce against it. Add to the list when you add roots or suffixes.
+- **After rebuilding the engine on Windows, stop the backend first:** a running backend locks the module file, so `maturin develop` cannot replace it.
 - **The engine never reads the clock, the environment or hash-map order.** Clippy denies `HashMap`, `HashSet`, `powf`, `exp`, `ln`, `mul_add`, `SystemTime::now`, `Instant::now` and `env::var` in engine code (`engine/clippy.toml`).
 
 ## Synthetic data

@@ -15,6 +15,56 @@ export type Seed = number;
  * A travel time in deciseconds (tenths of a second).
  */
 export type TravelTime = number;
+/**
+ * A district: a named part of the city.
+ */
+export type DistrictId = number;
+/**
+ * `centre` is the commercial, dense city centre; there is exactly one.
+ */
+export type DistrictKind = "centre" | "residential" | "industrial";
+/**
+ * A hospital, school, fire station or park.
+ */
+export type FacilityId = number;
+export type FacilityKind = "hospital" | "school" | "fire_station" | "park";
+/**
+ * A zone: a block of land with one land use.
+ */
+export type ZoneId = number;
+/**
+ * An interchange: a stop where several lines meet.
+ */
+export type HubId = number;
+/**
+ * A transit stop at a road node.
+ */
+export type StopId = number;
+/**
+ * A transit line.
+ */
+export type LineId = number;
+export type TransitMode = "bus" | "tram";
+/**
+ * A road intersection or bend.
+ */
+export type NodeId = number;
+/**
+ * Which generator settings a world was made with: `small` has about 6,000
+ * residents and is fast (most tests use it); `reference` has 50,000 residents
+ * and about 1,700 road segments, and is the performance reference.
+ */
+export type WorldSize = "small" | "reference";
+export type RoadClass = "arterial" | "collector" | "local";
+/**
+ * A two-way road segment between two nodes.
+ */
+export type RoadId = number;
+/**
+ * A named street: a run of road segments.
+ */
+export type StreetId = number;
+export type LandUse = "residential" | "commercial" | "industrial" | "park";
 
 /**
  * Never sent anywhere: a container that puts every API type into one schema.
@@ -22,6 +72,7 @@ export type TravelTime = number;
 export interface ApiTypes {
   determinism_probe: DeterminismProbe;
   engine_info: EngineInfo;
+  generated_world: GeneratedWorld;
 }
 /**
  * What the engine computed from one seed, and the fingerprint of it.
@@ -63,4 +114,181 @@ export interface EngineInfo {
    */
   synthetic: boolean;
   version: string;
+}
+/**
+ * A generated world with its summary figures and fingerprint, as served to clients.
+ */
+export interface GeneratedWorld {
+  /**
+   * Fingerprint of `world`. The same seed and size give the same value on every machine.
+   */
+  fingerprint: string;
+  stats: WorldStats;
+  world: World;
+}
+export interface WorldStats {
+  arterial_km: number;
+  bus_lines: number;
+  collector_km: number;
+  commercial_zones: number;
+  districts: number;
+  fire_stations: number;
+  hospitals: number;
+  hubs: number;
+  industrial_zones: number;
+  jobs: number;
+  local_km: number;
+  park_zones: number;
+  parks: number;
+  residential_zones: number;
+  residents: number;
+  road_nodes: number;
+  road_segments: number;
+  schools: number;
+  stops: number;
+  tram_lines: number;
+  zones: number;
+}
+/**
+ * A whole city.
+ */
+export interface World {
+  districts: District[];
+  facilities: Facility[];
+  hubs: Hub[];
+  lines: TransitLine[];
+  meta: WorldMeta;
+  nodes: RoadNode[];
+  roads: RoadSegment[];
+  stops: TransitStop[];
+  streets: Street[];
+  zones: Zone[];
+}
+export interface District {
+  center: Point;
+  id: DistrictId;
+  kind: DistrictKind;
+  name: string;
+}
+/**
+ * A point in metres. x grows east, y grows north.
+ */
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Facility {
+  /**
+   * Beds for a hospital, pupils for a school, crews for a fire station; none for a park.
+   */
+  capacity?: number | null;
+  id: FacilityId;
+  kind: FacilityKind;
+  name: string;
+  zone: ZoneId;
+}
+export interface Hub {
+  id: HubId;
+  name: string;
+  /**
+   * Peak-hour boardings plus transfers the hub can handle.
+   */
+  passenger_limit: number;
+  stops: StopId[];
+}
+export interface TransitLine {
+  /**
+   * Seconds between departures.
+   */
+  headway_s: number;
+  id: LineId;
+  mode: TransitMode;
+  name: string;
+  /**
+   * Every road node the line passes, in order.
+   */
+  path: NodeId[];
+  /**
+   * The stops served, in path order.
+   */
+  stops: StopId[];
+  /**
+   * Passengers per vehicle.
+   */
+  vehicle_capacity: number;
+}
+export interface WorldMeta {
+  bounds: Bounds;
+  /**
+   * Always "Nimbrook": the one fictional city this project models.
+   */
+  city: string;
+  /**
+   * Bumped whenever the generator's output changes for an existing seed.
+   */
+  generator_version: number;
+  seed: Seed;
+  size: WorldSize;
+  /**
+   * Always true: nothing in a world describes a real place or person.
+   */
+  synthetic: boolean;
+}
+/**
+ * The axis-aligned bounds of everything in the world.
+ */
+export interface Bounds {
+  max: Point;
+  min: Point;
+}
+export interface RoadNode {
+  id: NodeId;
+  pos: Point;
+}
+export interface RoadSegment {
+  /**
+   * A road intersection or bend.
+   */
+  a: number;
+  b: NodeId;
+  /**
+   * Vehicles per hour in each direction at capacity.
+   */
+  capacity_vph: number;
+  class: RoadClass;
+  id: RoadId;
+  /**
+   * Lanes in each direction.
+   */
+  lanes: number;
+  length_m: number;
+  speed_kmh: number;
+  street: StreetId;
+}
+export interface TransitStop {
+  id: StopId;
+  name: string;
+  node: NodeId;
+}
+export interface Street {
+  class: RoadClass;
+  id: StreetId;
+  name: string;
+}
+export interface Zone {
+  /**
+   * A road intersection or bend.
+   */
+  access_node: number;
+  centroid: Point;
+  district: DistrictId;
+  id: ZoneId;
+  jobs: number;
+  land_use: LandUse;
+  name: string;
+  /**
+   * Corners, counter-clockwise.
+   */
+  outline: Point[];
+  residents: number;
 }

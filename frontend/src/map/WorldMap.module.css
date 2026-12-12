@@ -1,0 +1,157 @@
+.frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--film-deep);
+  touch-action: none;
+}
+
+.frame:focus-visible {
+  outline-offset: -3px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+}
+
+.svg:active {
+  cursor: grabbing;
+}
+
+.hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.highlight {
+  stroke: var(--survey);
+  pointer-events: none;
+}
+
+.labels {
+  fill: var(--ink);
+  stroke: var(--film);
+  paint-order: stroke;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.hospital circle {
+  fill: #fff;
+  stroke: #b3261e;
+}
+
+.hospital text {
+  fill: #b3261e;
+}
+
+.school circle {
+  fill: #fff;
+  stroke: #1f4e8c;
+}
+
+.school text {
+  fill: #1f4e8c;
+}
+
+.fire_station circle {
+  fill: #fff;
+  stroke: #c2410c;
+}
+
+.fire_station text {
+  fill: #c2410c;
+}
+
+.hospital text,
+.school text,
+.fire_station text {
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* A rubber-stamp mark: always visible, whatever the layout. */
+.stamp {
+  position: absolute;
+  top: 0.9rem;
+  left: 0.9rem;
+  padding: 0.2rem 0.65rem;
+  border: 2px solid var(--stamp);
+  border-radius: 3px;
+  color: var(--stamp);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--film) 80%, transparent);
+  transform: rotate(-2deg);
+  pointer-events: none;
+}
+
+.north {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  width: 22px;
+  height: 30px;
+  fill: var(--ink);
+}
+
+.north text {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.scale {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.scaleBar {
+  height: 6px;
+  border: 1.5px solid var(--ink);
+  border-top: 0;
+}
+
+.zoom {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--sheet);
+}
+
+.zoom button {
+  min-width: 2.2rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  cursor: pointer;
+}
+
+.zoom button:last-child {
+  border-bottom: 0;
+  font-size: 0.8rem;
+}
+
+.zoom button:hover {
+  background: var(--film);
+}

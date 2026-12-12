@@ -1,0 +1,90 @@
+.block {
+  padding: 1.1rem 1.25rem 1rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.city {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.tagline {
+  margin: 0.2rem 0 1rem;
+  color: var(--graphite);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.45rem 0.6rem;
+  align-items: center;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.form input,
+.form select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--sheet);
+}
+
+.form input[aria-invalid='true'] {
+  border-color: var(--stamp);
+}
+
+.form button {
+  grid-column: 2;
+  justify-self: start;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--film);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hint {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--stamp);
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.meta dt,
+.meta dd {
+  margin: 0;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.meta dt {
+  color: var(--graphite);
+}
+
+.meta code {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}

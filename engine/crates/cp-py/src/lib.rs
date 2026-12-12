@@ -9,6 +9,8 @@
 use cp_core::Seed;
 use cp_core::api::EngineInfo;
 use cp_core::probe::DeterminismProbe;
+use cp_world::WorldSize;
+use cp_worldgen::{GeneratedWorld, WorldConfig};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -27,6 +29,24 @@ fn determinism_probe(py: Python<'_>, seed: u64) -> PyResult<String> {
     Ok(py.detach(|| to_json(&DeterminismProbe::run(seed))))
 }
 
+/// Generates a world and returns it as JSON (a `GeneratedWorld`).
+///
+/// `size` is `"small"` or `"reference"`. Raises `ValueError` for a bad seed or size.
+#[pyfunction]
+fn generate_world(py: Python<'_>, seed: u64, size: &str) -> PyResult<String> {
+    let seed = Seed::new(seed).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let size = match size {
+        "small" => WorldSize::Small,
+        "reference" => WorldSize::Reference,
+        other => {
+            return Err(PyValueError::new_err(format!(
+                "unknown world size {other:?}; expected \"small\" or \"reference\""
+            )));
+        }
+    };
+    Ok(py.detach(|| to_json(&GeneratedWorld::new(WorldConfig { seed, size }))))
+}
+
 fn to_json<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_string(value).expect("API types serialize to JSON")
 }
@@ -36,5 +56,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", cp_core::ENGINE_VERSION)?;
     m.add_function(wrap_pyfunction!(engine_info, m)?)?;
     m.add_function(wrap_pyfunction!(determinism_probe, m)?)?;
+    m.add_function(wrap_pyfunction!(generate_world, m)?)?;
     Ok(())
 }

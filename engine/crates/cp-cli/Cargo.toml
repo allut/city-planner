@@ -13,7 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+cp-api.workspace = true
 cp-core.workspace = true
+cp-world.workspace = true
+cp-worldgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

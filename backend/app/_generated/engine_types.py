@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field, RootModel
@@ -13,6 +14,22 @@ class Credits(RootModel[int]):
 
 class OrderItem(RootModel[int]):
     root: Annotated[int, Field(ge=0)]
+
+
+class DistrictId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='A district: a named part of the city.', ge=0)
+    ]
+
+
+class DistrictKind(StrEnum):
+    """
+    `centre` is the commercial, dense city centre; there is exactly one.
+    """
+
+    centre = 'centre'
+    residential = 'residential'
+    industrial = 'industrial'
 
 
 class EngineInfo(BaseModel):
@@ -35,6 +52,19 @@ class EngineInfo(BaseModel):
     version: str
 
 
+class FacilityId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='A hospital, school, fire station or park.', ge=0)
+    ]
+
+
+class FacilityKind(StrEnum):
+    hospital = 'hospital'
+    school = 'school'
+    fire_station = 'fire_station'
+    park = 'park'
+
+
 class Fingerprint(RootModel[str]):
     root: Annotated[
         str,
@@ -43,6 +73,53 @@ class Fingerprint(RootModel[str]):
             pattern='^[0-9a-f]{32}$',
         ),
     ]
+
+
+class HubId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='An interchange: a stop where several lines meet.', ge=0)
+    ]
+
+
+class LandUse(StrEnum):
+    residential = 'residential'
+    commercial = 'commercial'
+    industrial = 'industrial'
+    park = 'park'
+
+
+class LineId(RootModel[int]):
+    root: Annotated[int, Field(description='A transit line.', ge=0)]
+
+
+class NodeId(RootModel[int]):
+    root: Annotated[int, Field(description='A road intersection or bend.', ge=0)]
+
+
+class Point(BaseModel):
+    """
+    A point in metres. x grows east, y grows north.
+    """
+
+    x: int
+    y: int
+
+
+class RoadClass(StrEnum):
+    arterial = 'arterial'
+    collector = 'collector'
+    local = 'local'
+
+
+class RoadId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='A two-way road segment between two nodes.', ge=0)
+    ]
+
+
+class RoadNode(BaseModel):
+    id: NodeId
+    pos: Point
 
 
 class Seed(RootModel[int]):
@@ -56,11 +133,78 @@ class Seed(RootModel[int]):
     ]
 
 
+class StopId(RootModel[int]):
+    root: Annotated[int, Field(description='A transit stop at a road node.', ge=0)]
+
+
+class StreetId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='A named street: a run of road segments.', ge=0)
+    ]
+
+
+class TransitMode(StrEnum):
+    bus = 'bus'
+    tram = 'tram'
+
+
+class TransitStop(BaseModel):
+    id: StopId
+    name: str
+    node: NodeId
+
+
 class TravelTime(RootModel[int]):
     root: Annotated[
         int,
         Field(description='A travel time in deciseconds (tenths of a second).', ge=0),
     ]
+
+
+class WorldSize(StrEnum):
+    """
+    Which generator settings a world was made with: `small` has about 6,000
+    residents and is fast (most tests use it); `reference` has 50,000 residents
+    and about 1,700 road segments, and is the performance reference.
+    """
+
+    small = 'small'
+    reference = 'reference'
+
+
+class WorldStats(BaseModel):
+    arterial_km: Annotated[int, Field(ge=0)]
+    bus_lines: Annotated[int, Field(ge=0)]
+    collector_km: Annotated[int, Field(ge=0)]
+    commercial_zones: Annotated[int, Field(ge=0)]
+    districts: Annotated[int, Field(ge=0)]
+    fire_stations: Annotated[int, Field(ge=0)]
+    hospitals: Annotated[int, Field(ge=0)]
+    hubs: Annotated[int, Field(ge=0)]
+    industrial_zones: Annotated[int, Field(ge=0)]
+    jobs: Annotated[int, Field(ge=0)]
+    local_km: Annotated[int, Field(ge=0)]
+    park_zones: Annotated[int, Field(ge=0)]
+    parks: Annotated[int, Field(ge=0)]
+    residential_zones: Annotated[int, Field(ge=0)]
+    residents: Annotated[int, Field(ge=0)]
+    road_nodes: Annotated[int, Field(ge=0)]
+    road_segments: Annotated[int, Field(ge=0)]
+    schools: Annotated[int, Field(ge=0)]
+    stops: Annotated[int, Field(ge=0)]
+    tram_lines: Annotated[int, Field(ge=0)]
+    zones: Annotated[int, Field(ge=0)]
+
+
+class ZoneId(RootModel[int]):
+    root: Annotated[
+        int, Field(description='A zone: a block of land with one land use.', ge=0)
+    ]
+
+
+class Bounds(BaseModel):
+    max: Point
+    min: Point
 
 
 class DeterminismProbe(BaseModel):
@@ -89,6 +233,149 @@ class DeterminismProbe(BaseModel):
     ]
 
 
+class District(BaseModel):
+    center: Point
+    id: DistrictId
+    kind: DistrictKind
+    name: str
+
+
+class Facility(BaseModel):
+    capacity: Annotated[
+        int | None,
+        Field(
+            description='Beds for a hospital, pupils for a school, crews for a fire station; none for a park.',
+            ge=0,
+        ),
+    ] = None
+    id: FacilityId
+    kind: FacilityKind
+    name: str
+    zone: ZoneId
+
+
+class Hub(BaseModel):
+    id: HubId
+    name: str
+    passenger_limit: Annotated[
+        int,
+        Field(
+            description='Peak-hour boardings plus transfers the hub can handle.', ge=0
+        ),
+    ]
+    stops: list[StopId]
+
+
+class RoadSegment(BaseModel):
+    a: Annotated[NodeId, Field(description='The lower node id; segments are two-way.')]
+    b: NodeId
+    capacity_vph: Annotated[
+        int, Field(description='Vehicles per hour in each direction at capacity.', ge=0)
+    ]
+    class_: Annotated[RoadClass, Field(alias='class')]
+    id: RoadId
+    lanes: Annotated[int, Field(description='Lanes in each direction.', ge=0, le=255)]
+    length_m: Annotated[int, Field(ge=0)]
+    speed_kmh: Annotated[int, Field(ge=0, le=65535)]
+    street: StreetId
+
+
+class Street(BaseModel):
+    class_: Annotated[RoadClass, Field(alias='class')]
+    id: StreetId
+    name: str
+
+
+class TransitLine(BaseModel):
+    headway_s: Annotated[int, Field(description='Seconds between departures.', ge=0)]
+    id: LineId
+    mode: TransitMode
+    name: str
+    path: Annotated[
+        list[NodeId], Field(description='Every road node the line passes, in order.')
+    ]
+    stops: Annotated[
+        list[StopId], Field(description='The stops served, in path order.')
+    ]
+    vehicle_capacity: Annotated[int, Field(description='Passengers per vehicle.', ge=0)]
+
+
+class WorldMeta(BaseModel):
+    bounds: Annotated[
+        Bounds, Field(description='The axis-aligned bounds of everything in the world.')
+    ]
+    city: Annotated[
+        str,
+        Field(
+            description='Always "Nimbrook": the one fictional city this project models.'
+        ),
+    ]
+    generator_version: Annotated[
+        int,
+        Field(
+            description="Bumped whenever the generator's output changes for an existing seed.",
+            ge=0,
+        ),
+    ]
+    seed: Seed
+    size: WorldSize
+    synthetic: Annotated[
+        bool,
+        Field(
+            description='Always true: nothing in a world describes a real place or person.'
+        ),
+    ]
+
+
+class Zone(BaseModel):
+    access_node: Annotated[
+        NodeId,
+        Field(
+            description='The road node trips to and from this zone start and end at.'
+        ),
+    ]
+    centroid: Point
+    district: DistrictId
+    id: ZoneId
+    jobs: Annotated[int, Field(ge=0)]
+    land_use: LandUse
+    name: str
+    outline: Annotated[list[Point], Field(description='Corners, counter-clockwise.')]
+    residents: Annotated[int, Field(ge=0)]
+
+
+class World(BaseModel):
+    """
+    A whole city.
+    """
+
+    districts: list[District]
+    facilities: list[Facility]
+    hubs: list[Hub]
+    lines: list[TransitLine]
+    meta: WorldMeta
+    nodes: list[RoadNode]
+    roads: list[RoadSegment]
+    stops: list[TransitStop]
+    streets: list[Street]
+    zones: list[Zone]
+
+
+class GeneratedWorld(BaseModel):
+    """
+    A generated world with its summary figures and fingerprint, as served to clients.
+    """
+
+    fingerprint: Annotated[
+        Fingerprint,
+        Field(
+            description='Fingerprint of `world`. The same seed and size give the same value on every machine.'
+        ),
+    ]
+    stats: WorldStats
+    world: World
+
+
 class ApiTypes(BaseModel):
     """
     Never sent anywhere: a container that puts every API type into one schema.
@@ -96,3 +383,4 @@ class ApiTypes(BaseModel):
 
     determinism_probe: DeterminismProbe
     engine_info: EngineInfo
+    generated_world: GeneratedWorld
