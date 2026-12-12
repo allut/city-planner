@@ -79,7 +79,7 @@ impl Point {
 
 /// Which generator settings a world was made with: `small` has about 6,000
 /// residents and is fast (most tests use it); `reference` has 50,000 residents
-/// and about 1,700 road segments, and is the performance reference.
+/// and about 5,000 road segments, and is the performance reference.
 // Variant docs live here: per-variant docs turn the JSON Schema enum into a
 // `oneOf`, which the Python and TypeScript generators render poorly.
 #[derive(

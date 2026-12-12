@@ -88,11 +88,11 @@ mod tests {
 
     #[test]
     fn reference_world_meets_the_performance_reference_scale() {
-        // PLAN.md S1 sizes the reference at about 50k residents and ~2k road segments.
+        // PLAN.md S1 sizes the reference at 50k residents and about 5,000 road segments.
         for seed in 0..12 {
             let stats = GeneratedWorld::new(config(seed, WorldSize::Reference)).stats;
             assert!(
-                stats.road_segments >= 1_500,
+                (4_500..=5_500).contains(&stats.road_segments),
                 "seed {seed}: {}",
                 stats.road_segments
             );
@@ -147,9 +147,9 @@ mod tests {
     #[test]
     fn golden_fingerprints() {
         let golden = [
-            (1, WorldSize::Small, "fa1b72900ee48328c616b5c50f57ed2e"),
-            (2, WorldSize::Small, "bfe6b097cf80a089397f5bf383c3b865"),
-            (42, WorldSize::Reference, "247a91413f9242c58e58fd534ebe6773"),
+            (1, WorldSize::Small, "708b9898f6aeae860888e67c0e542f65"),
+            (2, WorldSize::Small, "8d675e82185afb265392f3bb1dce9b71"),
+            (42, WorldSize::Reference, "f566ae601590af7a8de5c798ebe0f0c8"),
         ];
         let actual: Vec<_> = golden
             .iter()

@@ -8,10 +8,11 @@
 //!    collector). Some local streets are dropped, and only the largest connected
 //!    piece is kept.
 //! 3. **Districts:** seeded centres at least 42% of the city radius apart; the
-//!    first is the centre.
-//! 4. **Zones:** 2×2-cell blocks, each belonging to its nearest district centre.
-//! 5. **Land use:** commercial at the core and district centres, industry on
-//!    the industrial district's outer side, scattered parks, homes elsewhere.
+//!    first is the centre, and the outer district with the most zones is industrial.
+//! 4. **Zones:** square blocks of lattice cells (600 m across), each belonging
+//!    to its nearest district centre.
+//! 5. **Land use:** commercial at the core and district centres, industry across
+//!    the industrial district, scattered parks, homes elsewhere.
 //! 6. **Population and jobs:** weighted by density, apportioned to exact totals.
 //! 7. **Facilities:** greedy p-median placement for hospitals, schools and fire
 //!    stations, so population-weighted distance stays low; one park per park zone.
@@ -36,7 +37,7 @@ use crate::names::{ARTERIAL_TYPES, CITY_NAME, COLLECTOR_TYPES, LOCAL_TYPES, Name
 
 /// Bump when a change alters the world generated for an existing seed, and
 /// update the golden fingerprints in the same commit.
-pub const GENERATOR_VERSION: u32 = 1;
+pub const GENERATOR_VERSION: u32 = 2;
 
 /// The inputs that fully determine a world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +51,8 @@ struct Params {
     grid: i32,
     /// Metres between lattice points.
     spacing: i32,
+    /// Lattice cells along each side of a zone; even, so a zone's centre is a lattice point.
+    zone_cells: i32,
     residents: u32,
     districts: usize,
     trams: usize,
@@ -61,14 +64,17 @@ fn params(size: WorldSize) -> Params {
         WorldSize::Small => Params {
             grid: 13,
             spacing: 300,
+            zone_cells: 2,
             residents: 6_000,
             districts: 4,
             trams: 1,
             buses: 3,
         },
         WorldSize::Reference => Params {
-            grid: 37,
-            spacing: 300,
+            // About 5,000 road segments on 150 m blocks; zones stay 600 m across.
+            grid: 63,
+            spacing: 150,
+            zone_cells: 4,
             residents: 50_000,
             districts: 9,
             trams: 2,
@@ -326,6 +332,11 @@ fn build_roads(lattice: &Lattice, seed: Seed, config: WorldConfig) -> (World, Ve
 
 // ---------------------------------------------------------------- districts
 
+/// A zone's side length in metres.
+fn zone_width(p: &Params) -> i32 {
+    p.spacing * p.zone_cells
+}
+
 fn radius(p: &Params) -> i64 {
     i64::from((p.grid / 2) * p.spacing)
 }
@@ -356,11 +367,7 @@ fn place_districts(world: &mut World, p: &Params, seed: Seed) {
         }
     }
 
-    let industrial = if centers.len() > 1 {
-        1 + usize::try_from(rng.below(centers.len() as u64 - 1)).expect("small")
-    } else {
-        usize::MAX
-    };
+    // The industrial district is chosen once zones exist (see assign_land_use).
     world.districts = centers
         .into_iter()
         .enumerate()
@@ -369,8 +376,6 @@ fn place_districts(world: &mut World, p: &Params, seed: Seed) {
             name: String::new(),
             kind: if i == 0 {
                 DistrictKind::Centre
-            } else if i == industrial {
-                DistrictKind::Industrial
             } else {
                 DistrictKind::Residential
             },
@@ -391,18 +396,21 @@ fn nearest_district(world: &World, p: Point) -> DistrictId {
 // ---------------------------------------------------------------- zones
 
 fn place_zones(world: &mut World, lattice: &Lattice, node_of: &[Option<NodeId>], p: &Params) {
-    let blocks = (p.grid - 1) / 2;
+    let z = p.zone_cells;
+    let blocks = (p.grid - 1) / z;
     for zj in 0..blocks {
         for zi in 0..blocks {
-            let (i0, j0) = (2 * zi, 2 * zj);
-            let corners = [(i0, j0), (i0 + 2, j0), (i0 + 2, j0 + 2), (i0, j0 + 2)];
-            if corners
+            let (i0, j0) = (z * zi, z * zj);
+            let corners = [(i0, j0), (i0 + z, j0), (i0 + z, j0 + z), (i0, j0 + z)];
+            // Edge blocks count if at least three corners are inside the outline.
+            let inside = corners
                 .iter()
-                .any(|&(i, j)| !lattice.inside[lattice.idx(i, j)])
-            {
+                .filter(|&&(i, j)| lattice.inside[lattice.idx(i, j)])
+                .count();
+            if inside < 3 {
                 continue;
             }
-            let Some(access) = node_of[lattice.idx(i0 + 1, j0 + 1)] else {
+            let Some(access) = node_of[lattice.idx(i0 + z / 2, j0 + z / 2)] else {
                 continue;
             };
             let centroid = world.nodes[access.index()].pos;
@@ -431,18 +439,36 @@ fn centrality(p: &Params, point: Point) -> u64 {
 }
 
 /// Land use that clusters the way cities do: commercial at the core and around
-/// each district's centre, industry on the outer side of the industrial
-/// district, parks scattered, homes everywhere else.
+/// each district's centre, industry across the industrial district, parks
+/// scattered, homes everywhere else.
 fn assign_land_use(world: &mut World, p: &Params, seed: Seed) {
+    // The outer district with the most zones becomes industrial, so industry
+    // always has room (ties: the lower id).
+    let mut zone_count = vec![0usize; world.districts.len()];
+    for zone in &world.zones {
+        zone_count[zone.district.index()] += 1;
+    }
+    if let Some(industrial) = world
+        .districts
+        .iter()
+        .filter(|d| d.kind != DistrictKind::Centre)
+        .max_by(|a, b| {
+            zone_count[a.id.index()]
+                .cmp(&zone_count[b.id.index()])
+                .then(b.id.cmp(&a.id))
+        })
+        .map(|d| d.id)
+    {
+        world.districts[industrial.index()].kind = DistrictKind::Industrial;
+    }
+
     let mut rng = stream(seed, "land_use");
-    // A zone is a 2x2 block of cells; "near a district centre" is within about one zone.
-    let near_centre = u32::try_from(p.spacing * 2 * 11 / 10).expect("positive");
+    // "Near a district centre" is within about one zone width.
+    let near_centre = u32::try_from(zone_width(p) * 11 / 10).expect("positive");
     for zone in &mut world.zones {
         let district = &world.districts[zone.district.index()];
         let from_core = centrality(p, zone.centroid);
         let from_local_centre = zone.centroid.distance(district.center);
-        let outward =
-            zone.centroid.distance(Point::ORIGIN) >= district.center.distance(Point::ORIGIN);
         let roll = rng.below(100);
         zone.land_use = match district.kind {
             DistrictKind::Centre if from_core < 220 => match roll {
@@ -458,9 +484,9 @@ fn assign_land_use(world: &mut World, p: &Params, seed: Seed) {
                 0..65 => LandUse::Commercial,
                 _ => LandUse::Residential,
             },
-            DistrictKind::Industrial if outward => match roll {
-                0..85 => LandUse::Industrial,
-                85..90 => LandUse::Park,
+            DistrictKind::Industrial => match roll {
+                0..80 => LandUse::Industrial,
+                80..88 => LandUse::Park,
                 _ => LandUse::Residential,
             },
             _ => match roll {
@@ -556,7 +582,7 @@ fn name_districts_and_zones(world: &mut World, p: &Params, places: &mut NameGen)
     for district in &mut world.districts {
         district.name = places.place();
     }
-    let central_sq = u64::try_from(i64::from(p.spacing) * 3 / 2)
+    let central_sq = u64::try_from(i64::from(zone_width(p)) * 3 / 4)
         .expect("positive")
         .pow(2);
     for zone in &mut world.zones {

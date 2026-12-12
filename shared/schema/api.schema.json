@@ -618,7 +618,7 @@
       ]
     },
     "WorldSize": {
-      "description": "Which generator settings a world was made with: `small` has about 6,000\nresidents and is fast (most tests use it); `reference` has 50,000 residents\nand about 1,700 road segments, and is the performance reference.",
+      "description": "Which generator settings a world was made with: `small` has about 6,000\nresidents and is fast (most tests use it); `reference` has 50,000 residents\nand about 5,000 road segments, and is the performance reference.",
       "type": "string",
       "enum": [
         "small",

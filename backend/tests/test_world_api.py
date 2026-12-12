@@ -8,7 +8,7 @@ client = TestClient(app)
 
 # The same golden fingerprint cp-worldgen's tests pin for the reference world,
 # seed 42: the world must cross Rust -> Python -> HTTP unchanged.
-GOLDEN_REFERENCE_42 = "247a91413f9242c58e58fd534ebe6773"
+GOLDEN_REFERENCE_42 = "f566ae601590af7a8de5c798ebe0f0c8"
 
 
 def get_world(seed: int, size: str) -> dict[str, object]:

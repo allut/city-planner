@@ -52,7 +52,7 @@ export type NodeId = number;
 /**
  * Which generator settings a world was made with: `small` has about 6,000
  * residents and is fast (most tests use it); `reference` has 50,000 residents
- * and about 1,700 road segments, and is the performance reference.
+ * and about 5,000 road segments, and is the performance reference.
  */
 export type WorldSize = "small" | "reference";
 export type RoadClass = "arterial" | "collector" | "local";

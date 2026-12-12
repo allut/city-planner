@@ -34,7 +34,7 @@ Continuous results need a tolerance because traffic assignment is iterative. A w
 
 The comparison always runs on the *same world state*. It does not compare two different histories, because the resolver is path-dependent by design.
 
-**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 1,700 road segments and 200 zones). Phase 3 measures a baseline, and the target is revisited then.
+**Speed.** An incremental update must also be much cheaper than a full recompute, or it is pointless. Target: ≥ 10× faster for a single local change on the reference world (50k residents, about 5,000 road segments and 160 zones). Phase 3 measures a baseline, and the target is revisited then.
 
 ### S2: Determinism
 
@@ -227,7 +227,7 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | Phase 1: the API across Rust → Python is JSON strings validated by Pydantic models generated from the Rust types' JSON Schema, not PyO3 classes. One schema then drives Python and TypeScript, and the boundary is checked on every call. |
 | 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
 | 2026-12-12 | Phase 2: the city model lives in its own crate, `cp-world`, because the simulation, rules and resolver all read it; `cp-api` bundles client-facing types so `cp-core` stays dependency-free. |
-| 2026-12-12 | Phase 2: the reference world is 50,000 residents on a 37×37 lattice (about 1,700 road segments, 200 zones, 9 districts, 9 lines), not the 2,000 segments first estimated. |
+| 2026-12-12 | Phase 2 (revised): the reference world is 50,000 residents on a 63×63 lattice of 150 m blocks: about 5,000 road segments, 160 zones of 600 m, 9 districts and 9 lines. The denser grid keeps the city about 9 km across instead of tripling its area. Generator version 2. |
 | 2026-12-12 | Phase 2: the generator uses no floating point at all. Distances are integer square roots, compass directions use integer slope tests, and totals are apportioned by largest remainder. |
 | 2026-12-12 | Phase 2: the API serves the engine's own bytes after validating them. Re-serializing through Pydantic reorders fields, which would break byte-identical output. World responses are not HTTP-cached long-term, because the URL does not name the engine build. |
 
