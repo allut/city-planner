@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { Analysis, GeneratedWorld, LineLoad, RoadLoad, World } from '../api/generated/engine-types'
+import type { Analysis, EntityRef, GeneratedWorld, LineLoad, RoadLoad, World } from '../api/generated/engine-types'
 import {
   type View,
   formatDistance,
@@ -47,6 +47,8 @@ interface Props {
   overlay: Overlay
   /** Derived state for this world, once it has arrived. */
   analysis: Analysis | null
+  /** Things that break the selected rule, marked on top of everything else. */
+  marked: EntityRef[] | null
   active: Selection | null
   onHover: (selection: Selection | null) => void
   onPick: (selection: Selection | null) => void
@@ -69,7 +71,7 @@ function fitView(world: World, size: Size): View {
 const ZOOM_STEP = 1.4
 const CLICK_SLOP_PX = 4
 
-export function WorldMap({ generated, layers, overlay, analysis, active, onHover, onPick }: Props) {
+export function WorldMap({ generated, layers, overlay, analysis, marked, active, onHover, onPick }: Props) {
   const { world } = generated
   const frameRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -223,6 +225,7 @@ export function WorldMap({ generated, layers, overlay, analysis, active, onHover
           {layers.labels && <LabelLayer world={world} mpp={mpp} />}
           {layers.transit && <StopLayer world={world} mpp={mpp} />}
           {layers.facilities && <FacilityLayer world={world} mpp={mpp} />}
+          {marked && <Marks world={world} marked={marked} mpp={mpp} />}
           <Highlight world={world} active={active} mpp={mpp} />
         </svg>
       )}
@@ -528,6 +531,74 @@ function LabelLayer({ world, mpp }: { world: World; mpp: number }) {
           </text>
         )
       })}
+    </g>
+  )
+}
+
+/**
+ * Rule failures: a critical-red outline on a pale casing, so the mark shows
+ * on any land-use or overlay colour. Never hit-tested: the map underneath
+ * still answers the pointer.
+ */
+type MarkShape =
+  | { key: string; el: 'polygon' | 'polyline'; points: string; width: number }
+  | { key: string; el: 'circle'; cx: number; cy: number; r: number; width: number }
+
+function Marks({ world, marked, mpp }: { world: World; marked: EntityRef[]; mpp: number }) {
+  const slots = useMemo(() => facilitySlots(world), [world])
+  const shapes = marked.flatMap((m): MarkShape[] => {
+    const key = `${m.kind}-${m.id}`
+    switch (m.kind) {
+      case 'zone': {
+        const z = world.zones[m.id]
+        return z ? [{ key, el: 'polygon', points: pointsAttr(z.outline), width: 2.5 }] : []
+      }
+      case 'road': {
+        const r = world.roads[m.id]
+        return r ? [{ key, el: 'polyline', points: pathPoints(world, [r.a, r.b]), width: 4 }] : []
+      }
+      case 'line': {
+        const l = world.lines[m.id]
+        return l ? [{ key, el: 'polyline', points: pathPoints(world, l.path), width: 5 }] : []
+      }
+      case 'stop':
+      case 'hub': {
+        const stops = m.kind === 'stop' ? [m.id] : (world.hubs[m.id]?.stops ?? [])
+        return stops.flatMap((id) => {
+          const s = world.stops[id]
+          if (!s) return []
+          const [cx, cy] = toSvg(world.nodes[s.node]?.pos ?? { x: 0, y: 0 })
+          return [{ key: `${key}-${id}`, el: 'circle', cx, cy, r: 10 * mpp, width: 2.5 }]
+        })
+      }
+      case 'facility': {
+        const f = world.facilities[m.id]
+        const z = f && world.zones[f.zone]
+        if (!f || !z) return []
+        if (f.kind === 'park') return [{ key, el: 'polygon', points: pointsAttr(z.outline), width: 2.5 }]
+        const at = facilityCentre(world, slots, f.id, mpp)
+        return at ? [{ key, el: 'circle', cx: at.cx, cy: at.cy, r: 11 * mpp, width: 2.5 }] : []
+      }
+    }
+  })
+  const draw = (casing: boolean) =>
+    shapes.map((s) => {
+      const props = {
+        fill: 'none',
+        stroke: casing ? 'var(--sheet)' : 'var(--status-critical)',
+        strokeWidth: casing ? s.width + 3 : s.width,
+        strokeLinejoin: 'round' as const,
+        strokeLinecap: 'round' as const,
+        vectorEffect: 'non-scaling-stroke' as const,
+      }
+      if (s.el === 'circle') return <circle key={s.key} {...props} cx={s.cx} cy={s.cy} r={s.r} />
+      if (s.el === 'polygon') return <polygon key={s.key} {...props} points={s.points} />
+      return <polyline key={s.key} {...props} points={s.points} />
+    })
+  return (
+    <g pointerEvents="none" data-testid="rule-marks">
+      <g>{draw(true)}</g>
+      <g>{draw(false)}</g>
     </g>
   )
 }

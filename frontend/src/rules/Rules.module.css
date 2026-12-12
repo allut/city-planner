@@ -1,0 +1,235 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--sheet);
+  border-top: 2px solid var(--ink);
+}
+
+.panel[data-open='true'] {
+  height: 42vh;
+  min-height: 16rem;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.55rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summary {
+  flex: 1;
+  margin: 0;
+  color: var(--graphite);
+  font-size: 0.9rem;
+}
+
+.toggle {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  border-color: var(--ink);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.editor {
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--rule);
+}
+
+.editor :global(.cm-editor) {
+  height: 100%;
+  font-size: 0.88rem;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.editor :global(.cm-editor.cm-focused) {
+  outline: 2px solid var(--survey);
+  outline-offset: -2px;
+}
+
+.editor :global(.cm-scroller) {
+  font-family: var(--mono);
+  line-height: 1.55;
+}
+
+.editor :global(.cm-gutters) {
+  background: var(--film);
+  color: var(--graphite);
+  border-right: 1px solid var(--rule);
+}
+
+.editor :global(.cm-cursor) {
+  border-left-color: var(--ink);
+}
+
+.reports {
+  margin: 0;
+  padding: 0.35rem 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reports > li {
+  border-bottom: 1px dotted var(--rule);
+}
+
+.report {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  gap: 0.1rem 0.75rem;
+  width: 100%;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.report:hover,
+.report[aria-pressed='true'] {
+  background: var(--film);
+}
+
+.report:focus-visible {
+  outline: 2px solid var(--survey);
+  outline-offset: -2px;
+}
+
+.status {
+  grid-row: span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* A coloured tile carries the glyph; the word beside it stays in ink. */
+.status > span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.status[data-status='pass'] > span {
+  background: var(--status-good);
+  color: #fff;
+}
+
+.status[data-status='fail'] > span {
+  background: var(--status-critical);
+  color: #fff;
+}
+
+.status[data-status='penalty'] > span {
+  background: var(--status-warning);
+  color: #1f2a37;
+}
+
+.ruleName {
+  font-weight: 600;
+}
+
+.soft {
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+.detail {
+  color: var(--graphite);
+  font-size: 0.88rem;
+}
+
+.failures {
+  padding: 0 1.25rem 0.7rem 8.2rem;
+  font-size: 0.86rem;
+}
+
+.measure {
+  margin: 0 0 0.25rem;
+  color: var(--graphite);
+}
+
+.failures ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.failures button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.18rem 0;
+  border: 0;
+  border-bottom: 1px dotted var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.failures button:hover .entity {
+  text-decoration: underline;
+}
+
+.value {
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.more {
+  margin: 0.35rem 0 0;
+  color: var(--graphite);
+}
+
+@media (max-width: 1100px) {
+  .body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .editor {
+    min-height: 14rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .failures {
+    padding-left: 1.25rem;
+  }
+}

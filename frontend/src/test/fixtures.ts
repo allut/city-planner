@@ -1,4 +1,4 @@
-import type { Analysis, EngineInfo, FacilityKind, GeneratedWorld, Mode } from '../api/generated/engine-types'
+import type { Analysis, EngineInfo, FacilityKind, GeneratedWorld, Mode, RuleCheck } from '../api/generated/engine-types'
 
 export const engineInfo: EngineInfo = {
   name: 'cityplanner-engine',
@@ -161,5 +161,81 @@ export function tinyAnalysis(seed = 42): Analysis {
       hubs: [{ hub: 0, passengers: 64, passenger_limit: 4000, ratio: 0.016 }],
       transit_walked_instead: 0,
     },
+  }
+}
+
+export const tinyRules = `rule hospital_access "Every home within 15 minutes of a hospital"
+  every zone where use = residential
+  must reach hospital within 15 min by any mode
+
+rule road_load
+  every road
+  must have peak_load <= 0.9 * capacity
+`
+
+/**
+ * The engine's answer for `tinyWorld`: hospital access passes, road 3 runs
+ * at 95% of capacity. A source with `hospitl` gets one error instead.
+ */
+export function tinyRuleCheck(source: string, seed = 42): RuleCheck {
+  const world = tinyWorld(seed).fingerprint
+  const at = source.indexOf('hospitl')
+  if (at >= 0) {
+    return {
+      diagnostics: [
+        {
+          level: 'error',
+          message: 'unknown facility `hospitl`',
+          help: 'did you mean `hospital`?',
+          range: { from: at, to: at + 7, line: 3, column: 16 },
+        },
+      ],
+      reports: [],
+      summary: { rules: 0, passing: 0, hard_failing: 0, soft_failing: 0 },
+      world,
+      fingerprint: 'c'.repeat(32),
+      synthetic: true,
+    }
+  }
+  return {
+    diagnostics: [],
+    reports: [
+      {
+        name: 'hospital_access',
+        title: 'Every home within 15 minutes of a hospital',
+        soft: false,
+        weight: 1,
+        quantifier: { kind: 'every' },
+        subject: 'zones',
+        passed: true,
+        checked: 1,
+        failing: [],
+        share: null,
+        observed_label: 'minutes to the nearest hospital by walk or car or transit',
+        limit_label: '15 min',
+        unit: 'min',
+        reads: [{ kind: 'world' }],
+      },
+      {
+        name: 'road_load',
+        title: null,
+        soft: false,
+        weight: 1,
+        quantifier: { kind: 'every' },
+        subject: 'roads',
+        passed: false,
+        checked: 4,
+        failing: [{ entity: { kind: 'road', id: 3 }, observed: 570, limit: 540 }],
+        share: null,
+        observed_label: 'peak_load',
+        limit_label: '0.9 * capacity',
+        unit: null,
+        reads: [{ kind: 'world' }, { kind: 'road_loads' }],
+      },
+    ],
+    summary: { rules: 2, passing: 1, hard_failing: 1, soft_failing: 0 },
+    world,
+    fingerprint: 'd'.repeat(32),
+    synthetic: true,
   }
 }

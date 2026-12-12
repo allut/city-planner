@@ -38,6 +38,18 @@
   --muted-zone: #e2e7ea;
   --muted-road: #b4bec6;
 
+  /* Rule status: fixed meanings, never reused, always with an icon and a word. */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-critical: #dc3c3d;
+
+  /* Rule editor. */
+  --code-keyword: #2f5d8a;
+  --code-subject: #7a3b8f;
+  --code-value: #8a5a00;
+  --code-number: #1a7a5c;
+  --code-string: #a8362a;
+
   --sans: 'Public Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
@@ -83,6 +95,12 @@
     --hatch: #141a20;
     --muted-zone: #1b232a;
     --muted-road: #3a454f;
+
+    --code-keyword: #7fb0e0;
+    --code-subject: #d3a6e3;
+    --code-value: #e3b55a;
+    --code-number: #6fd1ad;
+    --code-string: #e9806f;
   }
 }
 

@@ -1,0 +1,32 @@
+# Nimbrook's default zoning rules. Nimbrook is a made-up city.
+#
+# Hard rules must hold; soft rules add a weighted penalty instead.
+# Times are door to door from each zone's main street corner.
+
+rule hospital_access "Every home within 15 minutes of a hospital"
+  every zone where use = residential
+  must reach hospital within 15 min by any mode
+
+rule school_access "Nearly everyone within 20 minutes of a school without a car"
+  at least 95% of residents
+  must reach school within 20 min by walk or transit
+
+rule fire_cover "Fire crews reach every populated zone within 8 minutes"
+  every zone where residents > 0
+  must reach fire_station within 8 min by car
+
+rule road_load "No road above 90% of its capacity at the peak"
+  every road
+  must have peak_load <= 0.9 * capacity
+
+rule line_crowding "No line fuller than it can carry"
+  every line
+  must have peak_load <= capacity
+
+rule hub_crowding "Interchanges within their passenger limits"
+  every hub
+  must have peak_passengers <= limit
+
+rule green_space "A park within a 10-minute walk of every home" soft weight 0.5
+  every zone where use = residential
+  must reach park within 10 min by walk

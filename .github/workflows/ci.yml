@@ -39,6 +39,27 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
+  # The rules language must never panic, whatever it is given (Phase 4 exit
+  # criteria). libFuzzer needs a nightly toolchain, so this job has its own.
+  fuzz:
+    name: Rules fuzzing
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine/fuzz
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine/fuzz
+      - run: mkdir -p corpus/rules
+      - name: Fuzz the rules compiler and checker for two minutes
+        run: cargo +nightly fuzz run rules corpus/rules seeds -- -dict=rules.dict -max_total_time=120 -max_len=4096
+
   backend:
     name: Backend (${{ matrix.os }})
     strategy:

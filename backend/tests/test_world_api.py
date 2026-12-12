@@ -32,6 +32,7 @@ def test_same_seed_gives_identical_bytes() -> None:
     from app import engine
 
     engine.generated_world_json.cache_clear()
+    engine.model.cache_clear()
     second = client.get("/api/world", params={"seed": 9, "size": "small"}).content
     assert hashlib.sha256(first).digest() == hashlib.sha256(second).digest()
 

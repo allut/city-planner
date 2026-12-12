@@ -69,6 +69,51 @@ export type RoadClass = "arterial" | "collector" | "local";
  */
 export type StreetId = number;
 export type LandUse = "residential" | "commercial" | "industrial" | "park";
+export type Level = "error" | "warning";
+/**
+ * A kind of thing in the world that a rule can be about.
+ */
+export type EntityKind = "zone" | "road" | "hub" | "line" | "stop" | "facility";
+export type Quantifier =
+  | {
+      kind: "every";
+    }
+  | {
+      kind: "no";
+    }
+  | {
+      kind: "at_least";
+      tenths: number;
+    };
+/**
+ * A derived quantity a rule reads. The world's own attributes are `world`.
+ */
+export type Quantity =
+  | {
+      kind: "world";
+    }
+  | {
+      facility: FacilityKind;
+      kind: "access";
+      mode: Mode;
+    }
+  | {
+      kind: "road_loads";
+    }
+  | {
+      kind: "line_loads";
+    }
+  | {
+      kind: "stop_loads";
+    }
+  | {
+      kind: "hub_loads";
+    };
+/**
+ * What a rule quantifies over. `residents` and `jobs` are zones, each
+ * counted by its residents or jobs (only with `at least N% of`).
+ */
+export type Subject = "zones" | "roads" | "hubs" | "lines" | "stops" | "facilities" | "residents" | "jobs";
 
 /**
  * Never sent anywhere: a container that puts every API type into one schema.
@@ -78,6 +123,7 @@ export interface ApiTypes {
   determinism_probe: DeterminismProbe;
   engine_info: EngineInfo;
   generated_world: GeneratedWorld;
+  rule_check: RuleCheck;
 }
 /**
  * A world's derived state and its fingerprint, as served to clients.
@@ -445,4 +491,145 @@ export interface Zone {
    */
   outline: Point[];
   residents: number;
+}
+/**
+ * The result of checking a rule file against a world.
+ */
+export interface RuleCheck {
+  /**
+   * Problems in the rule file, in source order.
+   */
+  diagnostics: Diagnostic[];
+  /**
+   * Fingerprint of `reports`: the same rules on the same world give the
+   * same fingerprint on every machine.
+   */
+  fingerprint: string;
+  /**
+   * One report per rule that compiled, in file order.
+   */
+  reports: RuleReport[];
+  summary: CheckSummary;
+  /**
+   * Always true: the world is made up (docs/PLAN.md S3).
+   */
+  synthetic: boolean;
+  /**
+   * Fingerprint of the world the rules ran against.
+   */
+  world: string;
+}
+/**
+ * A problem in a rule file, with where it is and, when possible, how to fix it.
+ */
+export interface Diagnostic {
+  /**
+   * A suggestion, such as "did you mean `hospital`?".
+   */
+  help?: string | null;
+  level: Level;
+  message: string;
+  range: SourceRange;
+}
+/**
+ * Where a diagnostic points, in the units editors use.
+ */
+export interface SourceRange {
+  /**
+   * 1-based column of the start, in characters.
+   */
+  column: number;
+  /**
+   * Start, in UTF-16 code units from the start of the text (what JavaScript
+   * strings and CodeMirror count).
+   */
+  from: number;
+  /**
+   * 1-based line of the start.
+   */
+  line: number;
+  /**
+   * End (exclusive), in UTF-16 code units.
+   */
+  to: number;
+}
+/**
+ * The outcome of one rule.
+ */
+export interface RuleReport {
+  /**
+   * Entities the rule looked at (after its `where` condition).
+   */
+  checked: number;
+  /**
+   * What breaks the rule, by entity id. For `at least` rules, the entities
+   * that do not meet it, whether or not the share as a whole is met.
+   */
+  failing: Failure[];
+  limit_label?: string | null;
+  name: string;
+  observed_label?: string | null;
+  passed: boolean;
+  quantifier: Quantifier;
+  /**
+   * The derived quantities the rule reads.
+   */
+  reads: Quantity[];
+  share?: Share | null;
+  /**
+   * Soft rules add a penalty instead of having to hold.
+   */
+  soft: boolean;
+  subject: Subject;
+  title?: string | null;
+  unit?: string | null;
+  weight: number;
+}
+/**
+ * One thing that breaks a rule.
+ */
+export interface Failure {
+  entity: EntityRef;
+  /**
+   * What it was compared with.
+   */
+  limit?: number | null;
+  /**
+   * The measured value (see the report's `observed_label`), if the rule has one.
+   * For `reach`, null when no facility can be reached at all.
+   */
+  observed?: number | null;
+}
+/**
+ * Something in the world, by kind and id.
+ */
+export interface EntityRef {
+  id: number;
+  kind: EntityKind;
+}
+/**
+ * For `at least N% of` rules: how much of the whole meets the rule.
+ */
+export interface Share {
+  /**
+   * Entities, residents or jobs that meet the rule.
+   */
+  met: number;
+  required_percent: number;
+  total: number;
+}
+/**
+ * Totals across a rule file's reports.
+ */
+export interface CheckSummary {
+  /**
+   * Hard rules that fail: each is a violation the engine must resolve.
+   */
+  hard_failing: number;
+  passing: number;
+  /**
+   * Rules that compiled and ran.
+   */
+  rules: number;
+  soft_failing: number;
 }

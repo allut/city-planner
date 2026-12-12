@@ -30,6 +30,7 @@ def test_reference_analysis_matches_the_rust_golden() -> None:
 def test_same_seed_gives_identical_bytes() -> None:
     first = client.get("/api/analysis", params={"seed": 5, "size": "small"}).content
     engine.analysis_json.cache_clear()
+    engine.model.cache_clear()
     second = client.get("/api/analysis", params={"seed": 5, "size": "small"}).content
     assert hashlib.sha256(first).digest() == hashlib.sha256(second).digest()
 

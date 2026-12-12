@@ -1,10 +1,11 @@
+import { EditorView } from '@codemirror/view'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { engineInfo, tinyAnalysis, tinyWorld } from './test/fixtures'
+import { engineInfo, tinyAnalysis, tinyRuleCheck, tinyRules, tinyWorld } from './test/fixtures'
 
 beforeAll(() => {
   // jsdom has no layout: give the map frame a size so it renders.
@@ -27,17 +28,27 @@ function render(ui: ReactElement) {
 }
 
 function mockApi() {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://test')
     const seed = Number(url.searchParams.get('seed'))
-    const body =
-      url.pathname === '/api/engine/info'
-        ? engineInfo
-        : url.pathname === '/api/analysis'
-          ? tinyAnalysis(seed)
-          : tinyWorld(seed)
+    let body: unknown
+    if (url.pathname === '/api/engine/info') body = engineInfo
+    else if (url.pathname === '/api/analysis') body = tinyAnalysis(seed)
+    else if (url.pathname === '/api/rules/default') body = { source: tinyRules, synthetic: true }
+    else if (url.pathname === '/api/rules/check') {
+      const request = JSON.parse(String(init?.body)) as { seed: number; source: string }
+      body = tinyRuleCheck(request.source, request.seed)
+    } else body = tinyWorld(seed)
     return new Response(JSON.stringify(body), { status: 200 })
   })
+}
+
+/** The CodeMirror view behind the rule editor. */
+function ruleEditor(): EditorView {
+  const dom = screen.getByTestId('rule-editor').querySelector('.cm-editor')
+  const view = dom instanceof HTMLElement ? EditorView.findFromDOM(dom) : null
+  if (!view) throw new Error('rule editor not mounted')
+  return view
 }
 
 describe('App', () => {
@@ -153,7 +164,11 @@ describe('App', () => {
           ? engineInfo
           : url.pathname === '/api/analysis'
             ? { ...tinyAnalysis(), world: 'f'.repeat(32) }
-            : tinyWorld()
+            : url.pathname === '/api/rules/default'
+              ? { source: tinyRules, synthetic: true }
+              : url.pathname === '/api/rules/check'
+                ? tinyRuleCheck(tinyRules)
+                : tinyWorld()
       return new Response(JSON.stringify(body), { status: 200 })
     })
     render(<App />)
@@ -161,6 +176,64 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Peak-hour traffic' }))
     expect(screen.getByText('Computing…')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Peak hour' })).not.toBeInTheDocument()
+  })
+
+  it('checks the default rules and says which fail', async () => {
+    mockApi()
+    render(<App />)
+    const results = await screen.findByRole('list', { name: 'Rule results' })
+    await waitFor(() => expect(screen.getByText('1 of 2 rules pass. 1 hard rule fails.')).toBeInTheDocument())
+    const pass = within(results).getByRole('button', { name: /Every home within 15 minutes/ })
+    expect(pass).toHaveTextContent('Passes')
+    expect(pass).toHaveTextContent('All 1 zones comply')
+    const fail = within(results).getByRole('button', { name: /road_load/ })
+    expect(fail).toHaveTextContent('Fails')
+    expect(fail).toHaveTextContent('1 of 4 roads break it')
+  })
+
+  it('marks a failing rule’s roads on the map and shows them on request', async () => {
+    mockApi()
+    render(<App />)
+    const map = await screen.findByTestId('world-map')
+    const results = await screen.findByRole('list', { name: 'Rule results' })
+    const fail = await within(results).findByRole('button', { name: /road_load/ })
+    await userEvent.click(fail)
+    expect(fail).toHaveAttribute('aria-pressed', 'true')
+    expect(map.querySelectorAll('[data-testid="rule-marks"] polyline')).toHaveLength(2) // casing + mark
+    const failure = within(results).getByRole('button', { name: /Orrin Lane, segment 3/ })
+    expect(failure).toHaveTextContent('570 (limit 540)')
+    await userEvent.click(failure)
+    const details = screen.getByRole('region', { name: 'Details' })
+    expect(within(details).getByText(/^Local street segment/)).toBeInTheDocument()
+
+    await userEvent.click(fail)
+    expect(map.querySelector('[data-testid="rule-marks"]')).toBeNull()
+  })
+
+  it('checks edits and shows the engine’s errors inline', async () => {
+    const fetchSpy = mockApi()
+    render(<App />)
+    await screen.findByRole('list', { name: 'Rule results' })
+    const editor = ruleEditor()
+    const at = editor.state.doc.toString().indexOf('hospital within')
+    act(() => editor.dispatch({ changes: { from: at, to: at + 'hospital'.length, insert: 'hospitl' } }))
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/rules/check',
+        expect.objectContaining({ body: expect.stringContaining('hospitl') }),
+      ),
+    )
+    await waitFor(() => expect(screen.getByText(/1 problem in the rule file/)).toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('.cm-lintRange-error')).not.toBeNull())
+  })
+
+  it('folds the rules panel away', async () => {
+    mockApi()
+    render(<App />)
+    await screen.findByRole('list', { name: 'Rule results' })
+    await userEvent.click(screen.getByRole('button', { name: 'Hide rules' }))
+    expect(screen.queryByTestId('rule-editor')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show rules' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('explains when the engine is unreachable', async () => {

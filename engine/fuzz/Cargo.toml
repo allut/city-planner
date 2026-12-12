@@ -1,0 +1,28 @@
+[package]
+name = "cp-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cp-core = { path = "../crates/cp-core" }
+cp-rules = { path = "../crates/cp-rules" }
+cp-sim = { path = "../crates/cp-sim" }
+cp-world = { path = "../crates/cp-world" }
+cp-worldgen = { path = "../crates/cp-worldgen" }
+
+# A workspace of its own: fuzzing needs a nightly toolchain and libFuzzer,
+# which the main workspace and its CI jobs do not.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "rules"
+path = "fuzz_targets/rules.rs"
+test = false
+doc = false
+bench = false

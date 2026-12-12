@@ -2,7 +2,7 @@
 
 > A planning engine for a fictional, continuously growing city. Every change sets off a chain of consequences, and the engine finds the cheapest effective way to resolve each one.
 
-**Status:** Phase 3 (derived state) is done: the engine generates Nimbrook from a seed and models its peak hour: travel times to the nearest facilities, trips between zones, traffic on every road and riders on every line. The app draws it as a zoning map with heat-map overlays you can pan, zoom and inspect. The zoning rules language comes next, then a metropolis-sized world of about 4 million people. See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
+**Status:** Phase 4 (rules language) is done: the engine generates Nimbrook from a seed, models its peak hour (travel times to the nearest facilities, trips between zones, traffic on every road and riders on every line) and checks it against zoning rules you can edit live in the app, such as "every home within 15 minutes of a hospital". The app draws it as a zoning map with heat-map overlays and marks whatever breaks a rule. A metropolis-sized world of about 4 million people comes next. The language is described in [docs/RULES.md](docs/RULES.md). See [docs/PLAN.md](docs/PLAN.md) for scope, architecture and phases.
 
 ## The idea
 
@@ -52,13 +52,14 @@ After any change under `engine/`, run `maturin develop` again so the backend pic
 ```
 city-planner/
 ├── engine/          Rust workspace: cp-core (determinism primitives), cp-world (city model),
-│                    cp-worldgen (generator), cp-sim (derived state), cp-api (API schema),
-│                    cp-cli (`cp`), cp-py (Python module)
+│                    cp-worldgen (generator), cp-sim (derived state), cp-rules (rules language),
+│                    cp-api (API schema), cp-cli (`cp`), cp-py (Python module); fuzz/ (cargo-fuzz)
 ├── backend/         FastAPI app and pytest suite
 ├── frontend/        Vite + React app and Vitest suite
 ├── shared/schema/   JSON Schema of the API types, generated from Rust
+├── shared/rules/    the default zoning rule pack
 ├── scripts/         repo-wide dev scripts
-├── docs/            the plan
+├── docs/            the plan and the rules language reference
 └── .github/         CI: engine and backend on Linux and Windows, frontend, generated-type check
 ```
 
@@ -78,6 +79,9 @@ ruff check . ../scripts && mypy app tests ../scripts
 
 # Frontend, from frontend/
 npm test && npm run type-check && npm run lint
+
+# Fuzz the rules language, from engine/fuzz/ (needs a nightly toolchain and cargo-fuzz)
+mkdir -p corpus/rules && cargo +nightly fuzz run rules corpus/rules seeds -- -dict=rules.dict -max_total_time=60
 ```
 
 - **API types come from Rust.** After changing a type reachable from `engine/crates/cp-api/src/lib.rs`, run `python scripts/generate_types.py` with the backend venv active, and commit the regenerated files with the change. CI fails if they are stale.

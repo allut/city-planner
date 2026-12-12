@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 cp-core.workspace = true
+cp-rules.workspace = true
 cp-sim.workspace = true
 cp-world.workspace = true
 cp-worldgen.workspace = true

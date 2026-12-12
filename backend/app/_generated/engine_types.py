@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, RootModel
 
@@ -24,6 +24,23 @@ class AssignmentSummary(BaseModel):
         ),
     ]
     vehicle_km: float
+
+
+class CheckSummary(BaseModel):
+    """
+    Totals across a rule file's reports.
+    """
+
+    hard_failing: Annotated[
+        int,
+        Field(
+            description='Hard rules that fail: each is a violation the engine must resolve.',
+            ge=0,
+        ),
+    ]
+    passing: Annotated[int, Field(ge=0)]
+    rules: Annotated[int, Field(description='Rules that compiled and ran.', ge=0)]
+    soft_failing: Annotated[int, Field(ge=0)]
 
 
 class Credits(RootModel[int]):
@@ -82,6 +99,28 @@ class EngineInfo(BaseModel):
     version: str
 
 
+class EntityKind(StrEnum):
+    """
+    A kind of thing in the world that a rule can be about.
+    """
+
+    zone = 'zone'
+    road = 'road'
+    hub = 'hub'
+    line = 'line'
+    stop = 'stop'
+    facility = 'facility'
+
+
+class EntityRef(BaseModel):
+    """
+    Something in the world, by kind and id.
+    """
+
+    id: Annotated[int, Field(ge=0)]
+    kind: EntityKind
+
+
 class FacilityId(RootModel[int]):
     root: Annotated[
         int, Field(description='A hospital, school, fire station or park.', ge=0)
@@ -93,6 +132,23 @@ class FacilityKind(StrEnum):
     school = 'school'
     fire_station = 'fire_station'
     park = 'park'
+
+
+class Failure(BaseModel):
+    """
+    One thing that breaks a rule.
+    """
+
+    entity: EntityRef
+    limit: Annotated[float | None, Field(description='What it was compared with.')] = (
+        None
+    )
+    observed: Annotated[
+        float | None,
+        Field(
+            description="The measured value (see the report's `observed_label`), if the rule has one.\nFor `reach`, null when no facility can be reached at all."
+        ),
+    ] = None
 
 
 class Fingerprint(RootModel[str]):
@@ -126,6 +182,11 @@ class LandUse(StrEnum):
     commercial = 'commercial'
     industrial = 'industrial'
     park = 'park'
+
+
+class Level(StrEnum):
+    error = 'error'
+    warning = 'warning'
 
 
 class LineId(RootModel[int]):
@@ -166,6 +227,96 @@ class Point(BaseModel):
 
     x: int
     y: int
+
+
+class Quantifier1(BaseModel):
+    """
+    Every entity must satisfy the predicate.
+    """
+
+    kind: Literal['every']
+
+
+class Quantifier2(BaseModel):
+    """
+    No entity may satisfy the predicate.
+    """
+
+    kind: Literal['no']
+
+
+class Quantifier3(BaseModel):
+    """
+    At least this share must satisfy it, in tenths of a percent (955 = 95.5%).
+    """
+
+    kind: Literal['at_least']
+    tenths: Annotated[int, Field(ge=0)]
+
+
+class Quantifier(RootModel[Quantifier1 | Quantifier2 | Quantifier3]):
+    root: Quantifier1 | Quantifier2 | Quantifier3
+
+
+class Quantity1(BaseModel):
+    """
+    A derived quantity a rule reads. The world's own attributes are `world`.
+    """
+
+    kind: Literal['world']
+
+
+class Quantity2(BaseModel):
+    """
+    Times to the nearest facility of `facility` by `mode`.
+    """
+
+    facility: FacilityKind
+    kind: Literal['access']
+    mode: Mode
+
+
+class Quantity3(BaseModel):
+    """
+    A derived quantity a rule reads. The world's own attributes are `world`.
+    """
+
+    kind: Literal['road_loads']
+
+
+class Quantity4(BaseModel):
+    """
+    A derived quantity a rule reads. The world's own attributes are `world`.
+    """
+
+    kind: Literal['line_loads']
+
+
+class Quantity5(BaseModel):
+    """
+    A derived quantity a rule reads. The world's own attributes are `world`.
+    """
+
+    kind: Literal['stop_loads']
+
+
+class Quantity6(BaseModel):
+    """
+    A derived quantity a rule reads. The world's own attributes are `world`.
+    """
+
+    kind: Literal['hub_loads']
+
+
+class Quantity(
+    RootModel[Quantity1 | Quantity2 | Quantity3 | Quantity4 | Quantity5 | Quantity6]
+):
+    root: Annotated[
+        Quantity1 | Quantity2 | Quantity3 | Quantity4 | Quantity5 | Quantity6,
+        Field(
+            description="A derived quantity a rule reads. The world's own attributes are `world`."
+        ),
+    ]
 
 
 class RoadClass(StrEnum):
@@ -213,6 +364,40 @@ class Seed(RootModel[int]):
     ]
 
 
+class Share(BaseModel):
+    """
+    For `at least N% of` rules: how much of the whole meets the rule.
+    """
+
+    met: Annotated[
+        int, Field(description='Entities, residents or jobs that meet the rule.', ge=0)
+    ]
+    required_percent: float
+    total: Annotated[int, Field(ge=0)]
+
+
+class SourceRange(BaseModel):
+    """
+    Where a diagnostic points, in the units editors use.
+    """
+
+    column: Annotated[
+        int, Field(description='1-based column of the start, in characters.', ge=0)
+    ]
+    from_: Annotated[
+        int,
+        Field(
+            alias='from',
+            description='Start, in UTF-16 code units from the start of the text (what JavaScript\nstrings and CodeMirror count).',
+            ge=0,
+        ),
+    ]
+    line: Annotated[int, Field(description='1-based line of the start.', ge=0)]
+    to: Annotated[
+        int, Field(description='End (exclusive), in UTF-16 code units.', ge=0)
+    ]
+
+
 class StopId(RootModel[int]):
     root: Annotated[int, Field(description='A transit stop at a road node.', ge=0)]
 
@@ -227,6 +412,22 @@ class StreetId(RootModel[int]):
     root: Annotated[
         int, Field(description='A named street: a run of road segments.', ge=0)
     ]
+
+
+class Subject(StrEnum):
+    """
+    What a rule quantifies over. `residents` and `jobs` are zones, each
+    counted by its residents or jobs (only with `at least N% of`).
+    """
+
+    zones = 'zones'
+    roads = 'roads'
+    hubs = 'hubs'
+    lines = 'lines'
+    stops = 'stops'
+    facilities = 'facilities'
+    residents = 'residents'
+    jobs = 'jobs'
 
 
 class TransitMode(StrEnum):
@@ -355,6 +556,20 @@ class DeterminismProbe(BaseModel):
     ]
 
 
+class Diagnostic(BaseModel):
+    """
+    A problem in a rule file, with where it is and, when possible, how to fix it.
+    """
+
+    help: Annotated[
+        str | None,
+        Field(description='A suggestion, such as "did you mean `hospital`?".'),
+    ] = None
+    level: Level
+    message: str
+    range: SourceRange
+
+
 class District(BaseModel):
     center: Point
     id: DistrictId
@@ -400,6 +615,42 @@ class RoadSegment(BaseModel):
     length_m: Annotated[int, Field(ge=0)]
     speed_kmh: Annotated[int, Field(ge=0, le=65535)]
     street: StreetId
+
+
+class RuleReport(BaseModel):
+    """
+    The outcome of one rule.
+    """
+
+    checked: Annotated[
+        int,
+        Field(
+            description='Entities the rule looked at (after its `where` condition).',
+            ge=0,
+        ),
+    ]
+    failing: Annotated[
+        list[Failure],
+        Field(
+            description='What breaks the rule, by entity id. For `at least` rules, the entities\nthat do not meet it, whether or not the share as a whole is met.'
+        ),
+    ]
+    limit_label: str | None = None
+    name: str
+    observed_label: str | None = None
+    passed: bool
+    quantifier: Quantifier
+    reads: Annotated[
+        list[Quantity], Field(description='The derived quantities the rule reads.')
+    ]
+    share: Share | None = None
+    soft: Annotated[
+        bool, Field(description='Soft rules add a penalty instead of having to hold.')
+    ]
+    subject: Subject
+    title: str | None = None
+    unit: str | None = None
+    weight: float
 
 
 class Street(BaseModel):
@@ -490,6 +741,35 @@ class Analysis(BaseModel):
     ]
 
 
+class RuleCheck(BaseModel):
+    """
+    The result of checking a rule file against a world.
+    """
+
+    diagnostics: Annotated[
+        list[Diagnostic],
+        Field(description='Problems in the rule file, in source order.'),
+    ]
+    fingerprint: Annotated[
+        Fingerprint,
+        Field(
+            description='Fingerprint of `reports`: the same rules on the same world give the\nsame fingerprint on every machine.'
+        ),
+    ]
+    reports: Annotated[
+        list[RuleReport],
+        Field(description='One report per rule that compiled, in file order.'),
+    ]
+    summary: CheckSummary
+    synthetic: Annotated[
+        bool, Field(description='Always true: the world is made up (docs/PLAN.md S3).')
+    ]
+    world: Annotated[
+        Fingerprint,
+        Field(description='Fingerprint of the world the rules ran against.'),
+    ]
+
+
 class World(BaseModel):
     """
     A whole city.
@@ -531,3 +811,4 @@ class ApiTypes(BaseModel):
     determinism_probe: DeterminismProbe
     engine_info: EngineInfo
     generated_world: GeneratedWorld
+    rule_check: RuleCheck

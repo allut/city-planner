@@ -6,6 +6,7 @@
 
 use cp_core::api::EngineInfo;
 use cp_core::probe::DeterminismProbe;
+use cp_rules::RuleCheck;
 use cp_sim::Analysis;
 use cp_worldgen::GeneratedWorld;
 use schemars::{JsonSchema, Schema, schema_for};
@@ -18,6 +19,7 @@ pub struct ApiTypes {
     determinism_probe: DeterminismProbe,
     generated_world: GeneratedWorld,
     analysis: Analysis,
+    rule_check: RuleCheck,
 }
 
 /// The JSON Schema of every API type, under `$defs`.
@@ -51,6 +53,10 @@ mod tests {
             "AccessTable",
             "RoadLoad",
             "HubLoad",
+            "RuleCheck",
+            "RuleReport",
+            "Diagnostic",
+            "Quantity",
         ] {
             assert!(
                 defs.contains_key(name),

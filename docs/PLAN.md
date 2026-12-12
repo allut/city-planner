@@ -1,6 +1,6 @@
 # City Planner Engine: Plan
 
-> Status: Phases 0–3 (planning, foundations, world generator, derived state) complete; Phase 4 (rules language) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
+> Status: Phases 0–4 (planning, foundations, world generator, derived state, rules language) complete; Phase 5 (metropolis) next. Written 2026-12-12. This document is the source of truth for scope, architecture and phase exit criteria. Change it deliberately.
 
 ## 1. What we are building
 
@@ -229,6 +229,10 @@ The validator comes *before* the incremental engine on purpose. Incremental code
 | 2026-12-12 | Phase 1: the Vite template's oxlint replaces ESLint, and TanStack Query handles server state in the frontend. |
 | 2026-12-12 | Phase 2: the city model lives in its own crate, `cp-world`, because the simulation, rules and resolver all read it; `cp-api` bundles client-facing types so `cp-core` stays dependency-free. |
 | 2026-12-12 | Phase 2 (revised): the reference world is 50,000 residents on a 63×63 lattice of 150 m blocks: about 5,000 road segments, 160 zones of 600 m, 9 districts and 9 lines. The denser grid keeps the city about 9 km across instead of tripling its area. Generator version 2. |
+| 2026-12-12 | Phase 4: quantifiers pair with verbs: `every … must`, `no … may`, `at least N% of … must`. `residents` and `jobs` count zones by their population or jobs, and shares are compared in whole numbers (`met × 1000 ≥ tenths × total`), so which rules pass is exact, as S1 requires. The language reference is docs/RULES.md. |
+| 2026-12-12 | Phase 4: errors carry UTF-16 offsets, which CodeMirror uses, as well as line and column. A rule with errors is skipped and the rest still run. The editor only highlights; every error comes from the engine. |
+| 2026-12-12 | Phase 4: the Python module holds a `Model` (one world and its derived state), and the backend caches it per seed and size. Checking the default pack then takes about 0.2 ms, which is fast enough to check while typing. |
+| 2026-12-12 | Phase 4: the cargo-fuzz target (engine/fuzz) is a workspace of its own and runs for two minutes on each CI run with a nightly toolchain. A deterministic random-input test runs in the ordinary test suite on both OSes. |
 | 2026-12-12 | A metropolis-scale world (about 4 million residents) becomes Phase 5, after the rules language, because the rules don't depend on city size. It is a third world size: small and reference stay as fast worlds for tests and development, and keep their fingerprints. The S1 speed target is measured on the metropolis. Later phases are renumbered. |
 | 2026-12-12 | Phase 3: demand is one logit model for destination and mode together: a destination pulls `jobs × Σ e^U` over walk, car and transit, and mode shares are `e^U_m / Σ e^U`. Constants are set so the reference world splits about 60% car, 25% transit, 15% walk at 0.3 peak-hour trips per resident. The baseline city is uncongested (busiest road about 40% of capacity); growth scenarios in Phase 6 load it. |
 | 2026-12-12 | Phase 3: `e^x` is computed by `cp_core::math::exp` (Cody–Waite reduction and a degree-13 series, only + − × ÷), within 1e-15 of the platform's and identical on every platform. Golden bit patterns pin it. |

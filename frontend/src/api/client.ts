@@ -1,4 +1,11 @@
-import type { Analysis, DeterminismProbe, EngineInfo, GeneratedWorld, WorldSize } from './generated/engine-types'
+import type {
+  Analysis,
+  DeterminismProbe,
+  EngineInfo,
+  GeneratedWorld,
+  RuleCheck,
+  WorldSize,
+} from './generated/engine-types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -34,4 +41,31 @@ export function getWorld(seed: number, size: WorldSize, signal?: AbortSignal): P
 export function getAnalysis(seed: number, size: WorldSize, signal?: AbortSignal): Promise<Analysis> {
   const query = new URLSearchParams({ seed: String(seed), size })
   return getJson(`/api/analysis?${query}`, signal)
+}
+
+export interface DefaultRules {
+  source: string
+  synthetic: boolean
+}
+
+export function getDefaultRules(signal?: AbortSignal): Promise<DefaultRules> {
+  return getJson('/api/rules/default', signal)
+}
+
+export async function checkRules(
+  seed: number,
+  size: WorldSize,
+  source: string,
+  signal?: AbortSignal,
+): Promise<RuleCheck> {
+  const response = await fetch('/api/rules/check', {
+    method: 'POST',
+    signal,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seed, size, source }),
+  })
+  if (!response.ok) {
+    throw new ApiError(response.status, `/api/rules/check answered ${response.status}`)
+  }
+  return (await response.json()) as RuleCheck
 }

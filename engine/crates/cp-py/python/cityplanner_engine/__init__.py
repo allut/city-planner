@@ -5,11 +5,12 @@ Functions return JSON strings; validate them with the generated models in
 """
 
 from cityplanner_engine._native import (
+    Model,
     __version__,
-    analyze_world,
+    default_rules,
     determinism_probe,
     engine_info,
     generate_world,
 )
 
-__all__ = ["__version__", "analyze_world", "determinism_probe", "engine_info", "generate_world"]
+__all__ = ["Model", "__version__", "default_rules", "determinism_probe", "engine_info", "generate_world"]
